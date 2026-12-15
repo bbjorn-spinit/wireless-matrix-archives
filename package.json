@@ -1,0 +1,28 @@
+{
+  "name": "wireless-matrix-archives",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "studio": "sanity dev"
+  },
+  "dependencies": {
+    "@sanity/client": "^8.18.0",
+    "@sanity/icons": "^5.4.1",
+    "groq": "^7.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sanity": "^7.0.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.3"
+  },
+  "overrides": {
+    "@vercel/frameworks": {
+      "js-yaml": "3.15.2",
+      "smol-toml": "1.9.1"
+    }
+  }
+}

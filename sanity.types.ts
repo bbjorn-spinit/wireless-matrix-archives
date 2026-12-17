@@ -91,7 +91,7 @@ export type ArchiveNode = {
   _rev: string;
   title?: string;
   archive?: ArchiveReference;
-  kind?: "datastore" | "junction" | "gate" | "iceSpawner" | "portal";
+  kind?: "datastore" | "junction" | "gate" | "iceSpawner" | "portal" | "survey";
   iceTrigger?: {
     iceType?: "black" | "white";
     difficulty?: "easy" | "medium" | "hard";
@@ -109,6 +109,12 @@ export type ArchiveNode = {
     >;
   };
   portalArchive?: ArchiveReference;
+  surveyMode?: "selected" | "all" | "reachable";
+  surveyTargets?: Array<
+    {
+      _key: string;
+    } & ArchiveNodeReference
+  >;
   decryptPassword?: string;
   datastoreContent?: Array<
     | {
@@ -322,7 +328,7 @@ export type ArchiveIndexQueryResult = Array<{
 
 // Source: server/archive-page.ts
 // Variable: archiveQuery
-// Query: *[_type == "archive" && _id == $id][0] {  title,  "startingIcon": startingIcon._ref,  "icons": *[_type == "archiveNode" && archive._ref == ^._id] | order(title asc) {    _id, title, kind, "connections": coalesce(connections[]._ref, []),    "watched": coalesce(iceTrigger.watchedIcons[]._ref, []),    "watchRules": coalesce(iceTrigger.watchRules[defined(icon._ref)]{_key, "id": icon._ref,      "arrival": coalesce(arrival, 100), "interaction": coalesce(interaction, 0)}, []),    "iceType": iceTrigger.iceType, "difficulty": iceTrigger.difficulty,    "portalArchiveId": portalArchive._ref,    "encrypted": kind == "gate" || (kind == "datastore" && defined(decryptPassword) && decryptPassword != ""),    kind == "datastore" && _id == coalesce($iconId, ^.startingIcon._ref)      && ($decrypt || !defined(decryptPassword) || decryptPassword == "") => {      datastoreContent[_type != "image" || defined(asset->_id)], information    },    $decrypt && kind in ["gate", "datastore"] && _id == coalesce($iconId, ^.startingIcon._ref) => {      decryptPassword    }  }}
+// Query: *[_type == "archive" && _id == $id][0] {  title,  "startingIcon": startingIcon._ref,  "icons": *[_type == "archiveNode" && archive._ref == ^._id] | order(title asc) {    _id, title, kind, "connections": coalesce(connections[]._ref, []),    "watched": coalesce(iceTrigger.watchedIcons[]._ref, []),    "watchRules": coalesce(iceTrigger.watchRules[defined(icon._ref)]{_key, "id": icon._ref,      "arrival": coalesce(arrival, 100), "interaction": coalesce(interaction, 0)}, []),    "iceType": iceTrigger.iceType, "difficulty": iceTrigger.difficulty,    "portalArchiveId": portalArchive._ref,    surveyMode, "surveyTargets": coalesce(surveyTargets[]._ref, []),    "encrypted": kind == "gate" || (kind in ["datastore", "survey"] && defined(decryptPassword) && decryptPassword != ""),    kind == "datastore" && _id == coalesce($iconId, ^.startingIcon._ref)      && ($decrypt || !defined(decryptPassword) || decryptPassword == "") => {      datastoreContent[_type != "image" || defined(asset->_id)], information    },    $decrypt && kind in ["gate", "datastore", "survey"] && _id == coalesce($iconId, ^.startingIcon._ref) => {      decryptPassword    }  }}
 export type ArchiveQueryResult = {
   title: string | null;
   startingIcon: string | null;
@@ -331,7 +337,13 @@ export type ArchiveQueryResult = {
         _id: string;
         title: string | null;
         kind:
-          "datastore" | "gate" | "iceSpawner" | "junction" | "portal" | null;
+          | "datastore"
+          | "gate"
+          | "iceSpawner"
+          | "junction"
+          | "portal"
+          | "survey"
+          | null;
         connections: Array<string> | Array<never>;
         watched: Array<string> | Array<never>;
         watchRules:
@@ -345,6 +357,8 @@ export type ArchiveQueryResult = {
         iceType: "black" | "white" | null;
         difficulty: "easy" | "hard" | "medium" | null;
         portalArchiveId: string | null;
+        surveyMode: "all" | "reachable" | "selected" | null;
+        surveyTargets: Array<string> | Array<never>;
         encrypted: boolean | false | true;
         datastoreContent: Array<
           | {
@@ -383,7 +397,13 @@ export type ArchiveQueryResult = {
         _id: string;
         title: string | null;
         kind:
-          "datastore" | "gate" | "iceSpawner" | "junction" | "portal" | null;
+          | "datastore"
+          | "gate"
+          | "iceSpawner"
+          | "junction"
+          | "portal"
+          | "survey"
+          | null;
         connections: Array<string> | Array<never>;
         watched: Array<string> | Array<never>;
         watchRules:
@@ -397,6 +417,8 @@ export type ArchiveQueryResult = {
         iceType: "black" | "white" | null;
         difficulty: "easy" | "hard" | "medium" | null;
         portalArchiveId: string | null;
+        surveyMode: "all" | "reachable" | "selected" | null;
+        surveyTargets: Array<string> | Array<never>;
         encrypted: boolean | false | true;
         datastoreContent: Array<
           | {
@@ -434,7 +456,13 @@ export type ArchiveQueryResult = {
         _id: string;
         title: string | null;
         kind:
-          "datastore" | "gate" | "iceSpawner" | "junction" | "portal" | null;
+          | "datastore"
+          | "gate"
+          | "iceSpawner"
+          | "junction"
+          | "portal"
+          | "survey"
+          | null;
         connections: Array<string> | Array<never>;
         watched: Array<string> | Array<never>;
         watchRules:
@@ -448,6 +476,8 @@ export type ArchiveQueryResult = {
         iceType: "black" | "white" | null;
         difficulty: "easy" | "hard" | "medium" | null;
         portalArchiveId: string | null;
+        surveyMode: "all" | "reachable" | "selected" | null;
+        surveyTargets: Array<string> | Array<never>;
         encrypted: boolean | false | true;
         decryptPassword: string | null;
       }
@@ -455,7 +485,13 @@ export type ArchiveQueryResult = {
         _id: string;
         title: string | null;
         kind:
-          "datastore" | "gate" | "iceSpawner" | "junction" | "portal" | null;
+          | "datastore"
+          | "gate"
+          | "iceSpawner"
+          | "junction"
+          | "portal"
+          | "survey"
+          | null;
         connections: Array<string> | Array<never>;
         watched: Array<string> | Array<never>;
         watchRules:
@@ -469,6 +505,8 @@ export type ArchiveQueryResult = {
         iceType: "black" | "white" | null;
         difficulty: "easy" | "hard" | "medium" | null;
         portalArchiveId: string | null;
+        surveyMode: "all" | "reachable" | "selected" | null;
+        surveyTargets: Array<string> | Array<never>;
         encrypted: boolean | false | true;
       }
   >;
@@ -478,7 +516,7 @@ export type ArchiveQueryResult = {
 declare global {
   interface SanityQueries {
     '*[_type == "archive" && defined(title)] | order(title asc) {_id, title, "slug": slug.current, visibility}': ArchiveIndexQueryResult;
-    '*[_type == "archive" && _id == $id][0] {\n  title,\n  "startingIcon": startingIcon._ref,\n  "icons": *[_type == "archiveNode" && archive._ref == ^._id] | order(title asc) {\n    _id, title, kind, "connections": coalesce(connections[]._ref, []),\n    "watched": coalesce(iceTrigger.watchedIcons[]._ref, []),\n    "watchRules": coalesce(iceTrigger.watchRules[defined(icon._ref)]{_key, "id": icon._ref,\n      "arrival": coalesce(arrival, 100), "interaction": coalesce(interaction, 0)}, []),\n    "iceType": iceTrigger.iceType, "difficulty": iceTrigger.difficulty,\n    "portalArchiveId": portalArchive._ref,\n    "encrypted": kind == "gate" || (kind == "datastore" && defined(decryptPassword) && decryptPassword != ""),\n    kind == "datastore" && _id == coalesce($iconId, ^.startingIcon._ref)\n      && ($decrypt || !defined(decryptPassword) || decryptPassword == "") => {\n      datastoreContent[_type != "image" || defined(asset->_id)], information\n    },\n    $decrypt && kind in ["gate", "datastore"] && _id == coalesce($iconId, ^.startingIcon._ref) => {\n      decryptPassword\n    }\n  }\n}': ArchiveQueryResult;
+    '*[_type == "archive" && _id == $id][0] {\n  title,\n  "startingIcon": startingIcon._ref,\n  "icons": *[_type == "archiveNode" && archive._ref == ^._id] | order(title asc) {\n    _id, title, kind, "connections": coalesce(connections[]._ref, []),\n    "watched": coalesce(iceTrigger.watchedIcons[]._ref, []),\n    "watchRules": coalesce(iceTrigger.watchRules[defined(icon._ref)]{_key, "id": icon._ref,\n      "arrival": coalesce(arrival, 100), "interaction": coalesce(interaction, 0)}, []),\n    "iceType": iceTrigger.iceType, "difficulty": iceTrigger.difficulty,\n    "portalArchiveId": portalArchive._ref,\n    surveyMode, "surveyTargets": coalesce(surveyTargets[]._ref, []),\n    "encrypted": kind == "gate" || (kind in ["datastore", "survey"] && defined(decryptPassword) && decryptPassword != ""),\n    kind == "datastore" && _id == coalesce($iconId, ^.startingIcon._ref)\n      && ($decrypt || !defined(decryptPassword) || decryptPassword == "") => {\n      datastoreContent[_type != "image" || defined(asset->_id)], information\n    },\n    $decrypt && kind in ["gate", "datastore", "survey"] && _id == coalesce($iconId, ^.startingIcon._ref) => {\n      decryptPassword\n    }\n  }\n}': ArchiveQueryResult;
   }
 }
 // Lets @sanity/client releases that predate the global registry read it too

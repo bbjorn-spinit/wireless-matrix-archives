@@ -187,13 +187,17 @@ function liftWatchEye(eye: HTMLElement, from: DOMRect) {
   ], { duration: 360, easing: 'ease-out' });
 }
 
+export function activeWatchRules(network: IceNetwork, units: IceUnit[]) {
+  return units
+    .filter(({ status }) => status !== 'pursuing')
+    .flatMap(({ spawner }) => network.get(spawner)?.spawner?.watched ?? []);
+}
+
 export function showIceIntent(
   graph: HTMLElement, network: IceNetwork, units: IceUnit[], player: string, gateOpen: GateAccess,
   alertedIcon: string | undefined, showContained: boolean, buttonEyeOrigin?: DOMRect,
 ) {
-  const rules = units
-    .filter(({ status }) => status !== 'pursuing')
-    .flatMap(({ spawner }) => network.get(spawner)?.spawner?.watched ?? []);
+  const rules = activeWatchRules(network, units);
   const arrivals = new Set(rules.filter(({ arrival }) => arrival > 0).map(({ id }) => id));
   const interactions = new Set(rules.filter(({ interaction }) => interaction > 0).map(({ id }) => id));
   for (const icon of graph.querySelectorAll<HTMLElement>('[data-ice-watched]')) {

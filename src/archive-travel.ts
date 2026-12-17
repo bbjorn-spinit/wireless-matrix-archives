@@ -8,6 +8,7 @@ import {
   iconProperties,
   projectIcon,
   groundViewPitch,
+  fitOverheadCamera,
   portalDescentCamera,
   type ArchiveCamera,
   type GraphPoint,
@@ -16,7 +17,8 @@ import { createJumpRenderer, playArchiveEntry } from './archive-entry.ts';
 import { playArchiveExit } from './archive-exit.ts';
 import { portalArtwork, portalThroatFraction, watchArchivePortals } from './archive-portal.ts';
 import { fightWhiteIce } from './archive-ice-combat.ts';
-import { advanceIce, animateIceDetection, drawIce, readButtonEyePosition, readIceNetwork, readWatchEyeColors, restoreWatchEyeColors, showIceIntent, spawnIce, type IceNetwork, type IceUnit } from './archive-ice.ts';
+import { bindSurveyPanAndZoom, readSurveyNetwork, scanSurvey, surveyArtwork, surveyEdges, type SurveyIcon } from './archive-survey.ts';
+import { activeWatchRules, advanceIce, animateIceDetection, drawIce, readButtonEyePosition, readIceNetwork, readWatchEyeColors, restoreWatchEyeColors, showIceIntent, spawnIce, type IceNetwork, type IceUnit } from './archive-ice.ts';
 
 const travelDuration = 520;
 const smoothTravelDuration = 820;
@@ -31,10 +33,12 @@ const createArchiveRun = () => crypto.getRandomValues(new Uint32Array(2)).join('
 let archiveRun = createArchiveRun();
 const renderedCameras = new WeakMap<HTMLElement, ArchiveCamera>();
 let portalScene: ReturnType<typeof watchArchivePortals>;
-// A gate unlock has no reader content.
+// Gate and Survey unlocks have no reader content.
 const unlockedIcons = new Map<string, string | null>();
 const playerGatePasswords = new Map<string, string>();
 const exploredIcons = new Map<string, { point: GraphPoint; title: string; symbol: string; watched: boolean }>();
+let surveyNetwork = new Map<string, SurveyIcon>();
+const revealedIcons = new Set<string>();
 let iceNetwork: IceNetwork = new Map();
 let iceUnits: IceUnit[] = [];
 let iceIntercepted = false;
@@ -48,14 +52,15 @@ const graphResize = new ResizeObserver(([entry]) => {
   const graph = entry.target as HTMLElement;
   const floor = graph.querySelector<HTMLCanvasElement>('.graph-floor');
   const camera = renderedCameras.get(graph) ?? getCamera(graph);
-  if (floor) drawArchiveGrid(floor, camera);
+  if (floor) drawArchiveGrid(floor, camera, graph.hasAttribute('data-survey-open'));
   portalScene?.update(camera);
 });
 
 function observeGraph(graph: HTMLElement, eyeColors?: ReadonlyMap<string, string>) {
   const camera = getCamera(graph);
   const floor = graph.querySelector<HTMLCanvasElement>('.graph-floor');
-  if (floor) drawArchiveGrid(floor, camera);
+  if (floor) drawArchiveGrid(floor, camera, graph.hasAttribute('data-survey-open'));
+  surveyNetwork = readSurveyNetwork(graph);
   showExploredIcons(graph, camera);
   portalScene?.stop();
   portalScene = watchArchivePortals(graph, camera);
@@ -67,7 +72,7 @@ function observeGraph(graph: HTMLElement, eyeColors?: ReadonlyMap<string, string
   previewIceRoute(graph);
 }
 
-function showExploredIcons(graph: HTMLElement, camera: ArchiveCamera) {
+function showExploredIcons(graph: HTMLElement, camera: ArchiveCamera, overhead = false) {
   const world = graph.querySelector('.graph-world');
   const current = graph.querySelector<HTMLElement>('.graph-position--current');
   if (!world || !current?.dataset.icon) return;
@@ -81,9 +86,19 @@ function showExploredIcons(graph: HTMLElement, camera: ArchiveCamera) {
     watched: current.dataset.iceWatched !== undefined,
   });
 
-  const rendered = new Set(Array.from(graph.querySelectorAll<HTMLElement>('[data-icon]'), (icon) => icon.dataset.icon));
-  for (const [id, explored] of exploredIcons) {
-    if (rendered.has(id)) continue;
+  const rendered = new Map(Array.from(graph.querySelectorAll<HTMLElement>('[data-icon]'), (icon) => [icon.dataset.icon, icon]));
+  const known = new Map(exploredIcons);
+  for (const id of revealedIcons) {
+    const icon = surveyNetwork.get(id);
+    if (!known.has(id) && icon) {
+      known.set(id, { ...icon, symbol: `graph-symbol graph-symbol--${icon.kind}` });
+    }
+  }
+
+  for (const [id, explored] of known) {
+    const existing = rendered.get(id);
+    if (existing && ((!overhead && !revealedIcons.has(id)) || !existing.matches('.graph-position--distant:not(.graph-position--explored)'))) continue;
+    existing?.remove();
 
     const marker = document.createElement('div');
     marker.className = 'graph-position graph-position--distant graph-position--explored';
@@ -91,7 +106,7 @@ function showExploredIcons(graph: HTMLElement, camera: ArchiveCamera) {
     marker.dataset.worldX = String(explored.point.x);
     marker.dataset.worldY = String(explored.point.y);
     marker.setAttribute('role', 'img');
-    marker.setAttribute('aria-label', `Explored icon: ${explored.title}`);
+    marker.setAttribute('aria-label', `${exploredIcons.has(id) ? 'Visited' : 'Revealed'} icon: ${explored.title}`);
     if (explored.watched) {
       marker.dataset.iceWatched = '';
       marker.setAttribute('aria-description', 'Watched by I.C.E.');
@@ -103,9 +118,14 @@ function showExploredIcons(graph: HTMLElement, camera: ArchiveCamera) {
     icon.className = 'graph-icon graph-distant';
     const glyph = document.createElement('span');
     glyph.className = explored.symbol;
+    if (glyph.classList.contains('graph-symbol--gate')) {
+      glyph.classList.toggle('graph-symbol--unlocked', gateOpenForIce(id));
+    }
     if (glyph.classList.contains('graph-symbol--portal')) {
       marker.setAttribute('data-portal', '');
       glyph.innerHTML = portalArtwork;
+    } else if (glyph.classList.contains('graph-symbol--survey')) {
+      glyph.innerHTML = surveyArtwork;
     }
     const label = document.createElement('span');
     label.className = 'graph-label';
@@ -114,6 +134,24 @@ function showExploredIcons(graph: HTMLElement, camera: ArchiveCamera) {
     marker.append(pad, icon);
     applyProperties(marker, iconProperties(projectIcon(explored.point, camera)));
     world.prepend(marker);
+  }
+  if (!revealedIcons.size && !overhead) return;
+  const visible = new Set(known.keys());
+  const renderedEdges = new Set([...world.querySelectorAll<HTMLElement>('[data-from][data-to]')]
+    .map(edge => JSON.stringify([edge.dataset.from, edge.dataset.to].sort())));
+  for (const [from, to] of surveyEdges(surveyNetwork, visible)) {
+    if (renderedEdges.has(JSON.stringify([from, to]))) continue;
+    const source = surveyNetwork.get(from);
+    const target = surveyNetwork.get(to);
+    if (!source || !target) continue;
+
+    const edge = document.createElement('span');
+    edge.className = 'graph-connection graph-connection--surveyed';
+    edge.dataset.from = from;
+    edge.dataset.to = to;
+    edge.setAttribute('aria-hidden', 'true');
+    applyProperties(edge, connectionProperties(projectIcon(source.point, camera), projectIcon(target.point, camera)));
+    world.prepend(edge);
   }
 }
 
@@ -211,7 +249,7 @@ function sceneRenderer(graph: HTMLElement) {
   const floor = graph.querySelector<HTMLCanvasElement>('.graph-floor');
 
   return (camera: ArchiveCamera, nextIce?: IceUnit[], progress?: number) => {
-    if (floor) drawArchiveGrid(floor, camera);
+    if (floor) drawArchiveGrid(floor, camera, graph.hasAttribute('data-survey-open'));
     renderedCameras.set(graph, camera);
 
     const points = new Map(icons.map(({ element, id, world }) => {
@@ -523,20 +561,165 @@ function updateIconAccess(page: HTMLElement) {
   const form = page.querySelector<HTMLFormElement>('.icon-decrypt');
   if (!form?.dataset.iconId) return;
   const content = unlockedIcons.get(form.dataset.iconId);
-  if (typeof content !== 'string') return;
-
+  const survey = page.querySelector<HTMLElement>('#survey-controls');
+  const dialog = survey ?? page.querySelector<HTMLDialogElement>('#datastore-window');
   const trigger = page.querySelector<HTMLButtonElement>('.graph-decrypt');
-  const dialog = page.querySelector<HTMLDialogElement>('#datastore-window');
-  const reader = dialog?.querySelector<HTMLElement>('.icon-information');
-  if (!trigger || !dialog || !reader) return;
-
-  reader.innerHTML = content;
+  if (!trigger || !dialog || content === undefined) return;
+  if (!survey) {
+    const reader = dialog.querySelector<HTMLElement>('.icon-information');
+    if (!reader || typeof content !== 'string') return;
+    reader.innerHTML = content;
+  }
   form.closest('dialog')?.remove();
   trigger.classList.remove('graph-decrypt');
   trigger.setAttribute('aria-controls', dialog.id);
+  if (survey) {
+    trigger.removeAttribute('aria-haspopup');
+    trigger.setAttribute('aria-expanded', 'false');
+  }
   const action = trigger.querySelector('.graph-enter-action-text');
-  if (action) action.textContent = 'Enter';
+  if (action) action.textContent = survey ? 'Display Map' : 'Enter';
   return dialog;
+}
+
+async function showSurvey(graph: HTMLElement, controls: HTMLElement) {
+  const id = graph.querySelector<HTMLElement>('.graph-position--current')?.dataset.icon;
+  const world = graph.querySelector<HTMLElement>('.graph-world');
+  if (!id || !world || pending || !graph.isConnected || !surveyNetwork.has(id)) return;
+  const targets: string[] = JSON.parse(controls.dataset.targets ?? '[]');
+  for (const revealed of scanSurvey(surveyNetwork, id, controls.dataset.mode, targets, gateOpenForIce)) {
+    revealedIcons.add(revealed);
+  }
+  finishDrag();
+  const start = renderedCameras.get(graph) ?? getCamera(graph);
+  showExploredIcons(graph, start, true);
+  portalScene?.stop();
+  portalScene = watchArchivePortals(graph, start);
+
+  const known = new Set([...exploredIcons.keys(), ...revealedIcons]);
+  const knownKinds = new Set([...known].map(id => surveyNetwork.get(id)?.kind));
+  for (const entry of controls.querySelectorAll<HTMLElement>('[data-survey-kind]')) {
+    entry.hidden = !knownKinds.has(entry.dataset.surveyKind);
+  }
+  const watched = new Set(activeWatchRules(iceNetwork, iceUnits)
+    .filter(rule => rule.arrival > 0 || rule.interaction > 0)
+    .map(rule => rule.id));
+  const badges: HTMLElement[] = [];
+  const points: GraphPoint[] = [];
+  const marked: HTMLElement[] = [];
+  for (const position of world.querySelectorAll<HTMLElement>('[data-icon]')) {
+    const nodeId = position.dataset.icon ?? '';
+    const node = surveyNetwork.get(nodeId);
+    if (!node || !known.has(nodeId)) continue;
+    position.dataset.surveyVisible = nodeId === id ? 'current' : exploredIcons.has(nodeId) ? 'visited' : 'revealed';
+    position.toggleAttribute('data-survey-locked', node.kind === 'gate' && !gateOpenForIce(nodeId));
+    const encrypted = node.encrypted && node.kind !== 'gate' && !unlockedIcons.has(nodeId);
+    if (encrypted || watched.has(nodeId)) {
+      const status = document.createElement('span');
+      status.className = 'survey-icon-status';
+      status.setAttribute('aria-hidden', 'true');
+      if (encrypted) {
+        const lock = document.createElement('span');
+        lock.className = 'graph-lock survey-lock';
+        lock.title = 'Encrypted';
+        status.append(lock);
+      }
+      if (watched.has(nodeId)) {
+        const eye = document.createElement('span');
+        eye.className = 'survey-watch-eye';
+        eye.title = 'Watched by I.C.E.';
+        status.append(eye);
+      }
+      position.querySelector('.graph-icon')?.append(status);
+      badges.push(status);
+    }
+    marked.push(position);
+    points.push(node.point);
+  }
+  for (const edge of world.querySelectorAll<HTMLElement>('[data-from][data-to]')) {
+    if (!known.has(edge.dataset.from ?? '') || !known.has(edge.dataset.to ?? '')) continue;
+    edge.dataset.surveyVisible = '';
+    edge.toggleAttribute('data-survey-locked', [edge.dataset.from, edge.dataset.to].some((id) =>
+      id && surveyNetwork.get(id)?.kind === 'gate' && !gateOpenForIce(id),
+    ));
+    marked.push(edge);
+  }
+
+  const overhead = fitOverheadCamera(points, { x: graph.clientWidth, y: graph.clientHeight });
+  const draw = sceneRenderer(graph);
+  const controller = new AbortController();
+  const transition = new AbortController();
+  const inputs = new AbortController();
+  const { signal } = controller;
+  const trigger = world.querySelector<HTMLButtonElement>('.graph-position--current .graph-enter');
+  const animate = () => allowCinematics() || useSmoothTravel();
+  const legend = controls.querySelector<HTMLElement>('#survey-legend');
+  const legendButton = controls.querySelector<HTMLButtonElement>('[data-survey-legend]');
+  function setLegend(open: boolean) {
+    if (!legend || !legendButton) return;
+    legend.hidden = !open;
+    legendButton.setAttribute('aria-expanded', String(open));
+    legendButton.textContent = open ? 'Hide legend' : 'Show legend';
+  }
+  let closing = false;
+  pending = controller;
+  world.inert = true;
+  graph.dataset.surveyOpen = '';
+  graph.setAttribute('aria-describedby', 'survey-pan-hint');
+  trigger?.setAttribute('aria-expanded', 'true');
+  controls.hidden = false;
+  graph.focus({ preventScroll: true });
+
+  signal.addEventListener('abort', () => {
+    transition.abort();
+    inputs.abort();
+    for (const element of marked) {
+      element.removeAttribute('data-survey-visible');
+      element.removeAttribute('data-survey-locked');
+    }
+    for (const badge of badges) badge.remove();
+    world.inert = false;
+    delete graph.dataset.surveyOpen;
+    graph.removeAttribute('aria-describedby');
+    setLegend(false);
+    controls.hidden = true;
+    trigger?.setAttribute('aria-expanded', 'false');
+    if (pending === controller) pending = undefined;
+    if (graph.isConnected) draw(start);
+  }, { once: true });
+
+  async function close() {
+    if (closing || signal.aborted) return;
+    closing = true;
+    inputs.abort();
+    transition.abort();
+    const current = renderedCameras.get(graph) ?? overhead;
+    if (animate()) {
+      await animateCamera(graph, travelDuration, signal, progress => interpolateCamera(current, start, progress));
+    }
+    if (signal.aborted) return;
+    controller.abort();
+    trigger?.focus({ preventScroll: true });
+  }
+  legendButton?.addEventListener('click', () => setLegend(legend?.hidden === true), { signal });
+  controls.querySelector('[data-survey-close]')?.addEventListener('click', () => void close(), { signal });
+  graph.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    if (legend && !legend.hidden) {
+      setLegend(false);
+      legendButton?.focus({ preventScroll: true });
+    } else {
+      void close();
+    }
+  }, { signal });
+
+  if (animate()) {
+    await animateCamera(graph, smoothTravelDuration, transition.signal, progress => interpolateCamera(start, overhead, progress));
+  }
+  if (closing || signal.aborted) return;
+  draw(overhead);
+  bindSurveyPanAndZoom(graph, controls, points, overhead, draw, inputs.signal);
 }
 
 async function confirmGateLock(button: HTMLButtonElement) {
@@ -623,7 +806,8 @@ async function decryptIcon(form: HTMLFormElement) {
     dialog.close();
     const reader = updateIconAccess(page);
     if (!await takeIceAction(graph, iconId, buttonEyeOrigin)) return;
-    if (reader) void enterDatastore(graph, reader);
+    if (reader?.id === 'survey-controls') void showSurvey(graph, reader);
+    else if (reader instanceof HTMLDialogElement) void enterDatastore(graph, reader);
     else page.querySelector<HTMLElement>('.graph-destination[href]')?.focus({ preventScroll: true });
   } catch {
     if (!controller.signal.aborted) status.textContent = 'Could not decrypt. Try again.';
@@ -816,6 +1000,7 @@ function initializeArchive(graph: HTMLElement) {
   playerGatePasswords.clear();
   playerLockedGates.clear();
   exploredIcons.clear();
+  revealedIcons.clear();
   gateDepartureId = undefined;
   iceIntercepted = false;
   detectingIce = [];
@@ -902,16 +1087,24 @@ document.addEventListener('click', (event) => {
     return;
   }
 
-  const enter = event.target.closest('.graph-enter');
+  const enter = event.target.closest<HTMLButtonElement>('.graph-enter');
   if (enter) {
     const graph = enter.closest<HTMLElement>(graphSelector);
-    const encrypted = enter.matches('.graph-decrypt');
-    const dialog = graph?.parentElement?.querySelector<HTMLDialogElement>(encrypted ? '#decrypt-window' : '#datastore-window');
-    if (!graph || !dialog || pending || dialog.open) return;
-    if (encrypted) dialog.showModal();
-    else void takeIceAction(graph).then((safe) => {
-      if (safe) return enterDatastore(graph, dialog);
-    });
+    const controls = enter.getAttribute('aria-controls');
+    const page = enter.closest('main');
+    const panel = controls ? page?.querySelector<HTMLElement>(`#${controls}`) : null;
+    if (!graph || !panel || pending || enter.disabled) return;
+    const dialog = panel instanceof HTMLDialogElement ? panel : undefined;
+    if (dialog?.open) return;
+    if (enter.matches('.graph-decrypt')) dialog?.showModal();
+    else {
+      enter.disabled = true;
+      void takeIceAction(graph).finally(() => { enter.disabled = false; }).then((safe) => {
+        if (!safe || !graph.isConnected) return;
+        if (panel.id === 'survey-controls') void showSurvey(graph, panel);
+        else if (dialog) void enterDatastore(graph, dialog);
+      });
+    }
     return;
   }
 

@@ -19,19 +19,21 @@ function layoutArchive(connections: Map<string, Set<string>>, startingId: string
   const positions = new Map<string, GraphPoint>();
   const placed = new Set<string>();
   const roots = [startingId, ...connections.keys()];
+  let componentY = 0;
 
   for (const root of roots) {
     if (!root || placed.has(root)) continue;
     placed.add(root);
     let row = [{ id: root, parentX: 0 }];
 
-    for (let depth = 0; row.length; depth += 1) {
+    let depth = 0;
+    for (; row.length; depth += 1) {
       const center = row.reduce((sum, { parentX }) => sum + parentX, 0) / row.length;
       const nextRow: typeof row = [];
 
       for (const [index, { id }] of row.entries()) {
         const x = center + (index - (row.length - 1) / 2) * 0.9;
-        positions.set(id, { x, y: depth });
+        positions.set(id, { x, y: componentY + depth });
 
         for (const target of connections.get(id) ?? []) {
           if (placed.has(target)) continue;
@@ -41,6 +43,7 @@ function layoutArchive(connections: Map<string, Set<string>>, startingId: string
       }
       row = nextRow;
     }
+    componentY += depth + 1;
   }
 
   return positions;

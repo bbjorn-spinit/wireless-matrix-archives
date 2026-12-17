@@ -106,6 +106,37 @@ export function portalDescentCamera(camera: ArchiveCamera, progress: number): Ar
   return { ...camera, advance, rise, tilt: (lookDown - pitch) * aim };
 }
 
+export function fitOverheadCamera(points: Iterable<GraphPoint>, viewport: GraphPoint): ArchiveCamera {
+  let left = Infinity;
+  let right = -Infinity;
+  let near = Infinity;
+  let far = -Infinity;
+  for (const { x, y } of points) {
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    near = Math.min(near, y);
+    far = Math.max(far, y);
+  }
+  const shortSide = Math.min(viewport.x, viewport.y);
+  const height = Math.max(0.9, lens * shortSide / 100 * Math.max(
+    (right - left) / Math.max(1, viewport.x * 0.72),
+    (far - near) / Math.max(1, viewport.y * 0.66),
+  ));
+  const yOffset = (0.5 - skyCenter) * viewport.y * height * 100 / (lens * Math.max(1, shortSide));
+  return {
+    origin: { x: (left + right) / 2, y: (near + far) / 2 + yOffset },
+    heading: 0,
+    advance: standOff,
+    rise: height - eyeHeight,
+    tilt: Math.PI / 2 - pitch,
+  };
+}
+
+export function panOverheadCamera(camera: ArchiveCamera, delta: GraphPoint, shortSide: number): ArchiveCamera {
+  const scale = 100 * (eyeHeight + (camera.rise ?? 0)) / (lens * Math.max(1, shortSide));
+  return { ...camera, origin: { x: camera.origin.x - delta.x * scale, y: camera.origin.y + delta.y * scale } };
+}
+
 export function groundViewPitch(ground: ViewPoint, camera: ArchiveCamera) {
   return Math.atan2(ground.y, ground.depth) + pitch + (camera.tilt ?? 0);
 }
@@ -150,7 +181,41 @@ export function connectionProperties(from: ProjectedIcon, to: ProjectedIcon) {
   };
 }
 
-export function drawArchiveGrid(canvas: HTMLCanvasElement, camera: ArchiveCamera) {
+function drawOverheadGrid(
+  context: CanvasRenderingContext2D,
+  camera: ArchiveCamera,
+  width: number,
+  height: number,
+  unit: number,
+) {
+  const pixelsPerWorldUnit = unit * lens / (eyeHeight + (camera.rise ?? 0));
+  const fineSpacing = pixelsPerWorldUnit * 0.4;
+  // At wide zoom levels, keep every other line until the grid is readable again.
+  const step = 0.4 * 2 ** Math.max(0, Math.ceil(Math.log2(14 / fineSpacing)));
+  const spacing = step * pixelsPerWorldUnit;
+  const anchor = project(cameraPoint({
+    x: Math.floor(camera.origin.x / step) * step,
+    y: Math.floor(camera.origin.y / step) * step,
+  }, camera));
+  const wrap = (coordinate: number) => ((coordinate % spacing) + spacing) % spacing;
+  const firstX = wrap(width / 2 + anchor.x * unit);
+  const firstY = wrap(height * skyCenter + anchor.y * unit);
+
+  context.strokeStyle = '#8261f24d';
+  context.lineWidth = 0.85;
+  context.beginPath();
+  for (let x = firstX; x <= width; x += spacing) {
+    context.moveTo(x, 0);
+    context.lineTo(x, height);
+  }
+  for (let y = firstY; y <= height; y += spacing) {
+    context.moveTo(0, y);
+    context.lineTo(width, y);
+  }
+  context.stroke();
+}
+
+export function drawArchiveGrid(canvas: HTMLCanvasElement, camera: ArchiveCamera, survey = false) {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   const context = canvas.getContext('2d');
@@ -167,6 +232,16 @@ export function drawArchiveGrid(canvas: HTMLCanvasElement, camera: ArchiveCamera
   context.clearRect(0, 0, width, height);
 
   const unit = Math.min(width, height) / 100;
+  const angle = pitch + (camera.tilt ?? 0);
+  const overhead = survey ? Math.max(0, Math.min(1, (angle - 1.43) / (Math.PI / 2 - 1.43))) : 0;
+  if (overhead > 0) {
+    context.globalAlpha = overhead;
+    drawOverheadGrid(context, camera, width, height, unit);
+    context.globalAlpha = 1;
+    if (overhead === 1) return;
+  }
+  context.globalAlpha = 1 - overhead;
+
   const centerY = height * skyCenter;
   const step = 0.4;
   const lineCount = 34;
@@ -196,4 +271,5 @@ export function drawArchiveGrid(canvas: HTMLCanvasElement, camera: ArchiveCamera
     trace({ x: gridX - extent, y }, { x: gridX + extent, y });
   }
   context.stroke();
+  context.globalAlpha = 1;
 }

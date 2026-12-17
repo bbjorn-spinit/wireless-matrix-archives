@@ -126,6 +126,7 @@ export const iconTypes = [
   { title: 'Gate', value: 'gate' },
   { title: 'Security Node', value: 'iceSpawner' },
   { title: 'Portal', value: 'portal' },
+  { title: 'Survey', value: 'survey' },
 ];
 
 export const archiveNode = defineType({
@@ -270,14 +271,50 @@ export const archiveNode = defineType({
       ),
     }),
     defineField({
+      name: 'surveyMode',
+      title: 'Reveal mode',
+      type: 'string',
+      hidden: ({ document }) => document?.kind !== 'survey',
+      options: {
+        layout: 'radio',
+        list: [
+          { title: 'Selected icons', value: 'selected' },
+          { title: 'Entire archive', value: 'all' },
+          { title: 'Reachable icons', value: 'reachable' },
+        ],
+      },
+      validation: (rule) => rule.custom((value, { document }) =>
+        document?.kind !== 'survey' || value === 'selected' || value === 'all' || value === 'reachable' || 'Choose a reveal mode.',
+      ),
+    }),
+    defineField({
+      name: 'surveyTargets',
+      title: 'Icons to reveal',
+      type: 'array',
+      hidden: ({ document }) => document?.kind !== 'survey' || document.surveyMode !== 'selected',
+      of: [defineArrayMember({
+        type: 'reference',
+        to: [{ type: 'archiveNode' }],
+        options: {
+          filter: ({ document }) => ({
+            filter: 'archive._ref == $archiveId',
+            params: { archiveId: isReference(document?.archive) ? document.archive._ref : '' },
+          }),
+        },
+      })],
+      validation: (rule) => rule.unique().custom((value, { document }) =>
+        document?.kind !== 'survey' || document.surveyMode !== 'selected' || Boolean(value?.length) || 'Select at least one icon.',
+      ),
+    }),
+    defineField({
       name: 'decryptPassword',
       title: 'Decrypt password',
       type: 'string',
-      description: 'Case-sensitive. Leave blank for an open datastore. Use an in-game password because published Sanity fields are public.',
-      hidden: ({ document }) => document?.kind !== 'gate' && document?.kind !== 'datastore',
+      description: 'Case-sensitive. Leave blank to make a datastore or survey accessible without a password. Use an in-game password because published Sanity fields are public.',
+      hidden: ({ document }) => document?.kind !== 'gate' && document?.kind !== 'datastore' && document?.kind !== 'survey',
       validation: (rule) => rule.custom((value, { document }) => {
         const kind = document?.kind;
-        if (kind !== 'gate' && (kind !== 'datastore' || !value)) return true;
+        if (kind !== 'gate' && ((kind !== 'datastore' && kind !== 'survey') || !value)) return true;
         return (typeof value === 'string' && value.trim().length > 0 && value.length <= 128)
           || 'Enter a password of up to 128 characters.';
       }),

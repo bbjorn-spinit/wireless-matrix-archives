@@ -4,6 +4,8 @@ import { createArchiveHandler } from './server/archive-page.ts';
 
 const travelEntry = 'src/archive-travel.ts';
 const builtTravelEntry = 'assets/archive-travel.js';
+const optionsEntry = 'src/archive-options.ts';
+const builtOptionsEntry = 'assets/archive-options.js';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), ['SANITY_', 'VITE_SANITY_']);
@@ -19,19 +21,19 @@ export default defineConfig(({ mode }) => {
   return {
     build: {
       rollupOptions: {
-        input: { index: 'index.html', 'archive-travel': travelEntry },
+        input: { index: 'index.html', 'archive-travel': travelEntry, 'archive-options': optionsEntry },
         output: {
-          entryFileNames: (chunk) => chunk.name === 'archive-travel' ? builtTravelEntry : 'assets/[name]-[hash].js',
+          entryFileNames: (chunk) => ({ 'archive-travel': builtTravelEntry, 'archive-options': builtOptionsEntry }[chunk.name] ?? 'assets/[name]-[hash].js'),
         },
       },
     },
     plugins: [{
       name: 'archive-pages',
       configureServer(server) {
-        server.middlewares.use(createArchiveHandler(client, `/${travelEntry}`));
+        server.middlewares.use(createArchiveHandler(client, `/${travelEntry}`, { allowDebug: true, optionsScript: `/${optionsEntry}` }));
       },
       configurePreviewServer(server) {
-        server.middlewares.use(createArchiveHandler(client, `/${builtTravelEntry}`));
+        server.middlewares.use(createArchiveHandler(client, `/${builtTravelEntry}`, { optionsScript: `/${builtOptionsEntry}` }));
       },
     }],
   };

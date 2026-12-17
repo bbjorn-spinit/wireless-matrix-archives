@@ -66,6 +66,7 @@ export function projectArchive(archive: Archive, currentId: string, startingId: 
 
   return {
     connections,
+    positions,
     nearbyIcons: neighbors.map(place),
     distantIcons: distant.map(place),
     camera,

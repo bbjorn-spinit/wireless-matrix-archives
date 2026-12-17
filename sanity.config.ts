@@ -13,7 +13,7 @@ export default defineConfig({
   title: 'Wireless Matrix Archives',
   projectId,
   dataset: process.env.SANITY_STUDIO_DATASET || 'production',
-  plugins: [structureTool({ structure: archiveStructure })],
+  plugins: [structureTool({ structure: archiveStructure, keepPanesOnCreate: true })],
   document: {
     newDocumentOptions: (options, { creationContext }) => {
       if (creationContext.type !== 'document' || creationContext.schemaType !== 'archive') {

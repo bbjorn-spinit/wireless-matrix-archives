@@ -6,6 +6,8 @@ import { createImageUrlBuilder } from '@sanity/image-url';
 import { defineQuery } from 'groq';
 import type { Connect } from 'vite';
 import type { ArchiveIndexQueryResult, ArchiveNode, ArchiveQueryResult } from '../sanity.types.ts';
+import { icePrograms } from '../src/archive-ice-combat.ts';
+import { portalArtwork } from '../src/archive-portal.ts';
 import { archiveSlugPattern, toArchiveSlug } from '../src/archive-slug.ts';
 import { connectionProperties, iconProperties, projectIcon, type GraphPoint, type ProjectedIcon } from '../src/archive-camera.ts';
 import { projectArchive } from './archive-graph.ts';
@@ -23,6 +25,11 @@ const archiveQuery = defineQuery(`*[_type == "archive" && _id == $id][0] {
   "startingIcon": startingIcon._ref,
   "icons": *[_type == "archiveNode" && archive._ref == ^._id] | order(title asc) {
     _id, title, kind, "connections": coalesce(connections[]._ref, []),
+    "watched": coalesce(iceTrigger.watchedIcons[]._ref, []),
+    "watchRules": coalesce(iceTrigger.watchRules[defined(icon._ref)]{_key, "id": icon._ref,
+      "arrival": coalesce(arrival, 100), "interaction": coalesce(interaction, 0)}, []),
+    "iceType": iceTrigger.iceType, "difficulty": iceTrigger.difficulty,
+    "portalArchiveId": portalArchive._ref,
     "encrypted": kind == "gate" || (kind == "datastore" && defined(decryptPassword) && decryptPassword != ""),
     kind == "datastore" && _id == coalesce($iconId, ^.startingIcon._ref)
       && ($decrypt || !defined(decryptPassword) || decryptPassword == "") => {
@@ -62,25 +69,39 @@ function renderDatastoreContent(icon: ArchiveIcon, images: ImageUrlBuilder) {
   return toHTML(icon.datastoreContent, { components: { types: { image } } });
 }
 
-function page(title: string, content: string, script?: string, overlay = '') {
+function page(title: string, content: string, { script, overlay = '', terminal = false }: {
+  script?: string;
+  overlay?: string;
+  terminal?: boolean;
+} = {}) {
+  const layout = terminal ? ' archive-page--terminal' : script ? ' archive-page--immersive' : '';
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
   <title>${escapeHtml(title)} | Wireless Matrix Archives</title>
   <link rel="stylesheet" href="${stylesPath}">
 </head>
 <body>
-  ${script ? '' : '<header><a href="/">Wireless Matrix Archives</a></header>'}
-  <main class="archive-page${script ? ' archive-page--immersive' : ''}">${content}</main>
+  ${script || terminal ? '' : '<header><a href="/">Wireless Matrix Archives</a></header>'}
+  <main class="archive-page${layout}">${content}</main>
   ${overlay}
   ${script ? `<script type="module" src="${escapeHtml(script)}"></script>` : ''}
 </body>
 </html>`;
 }
 
+function renderArchiveJump(extraClass = '') {
+  return `<div class="archive-entry-jump${extraClass}" aria-hidden="true">
+    <canvas></canvas>
+    <div class="archive-entry-glow"></div>
+  </div>`;
+}
+
 function renderArchiveEntry(title: string) {
+  const blockCount = 24;
   return `<dialog class="archive-entry" aria-label="Entering ${escapeHtml(title)}">
     <div class="archive-entry-terminal" aria-hidden="true">
       <p class="archive-entry-command">C:\\MATRIX&gt; JACKIN.EXE /VR</p>
@@ -91,13 +112,21 @@ function renderArchiveEntry(title: string) {
       <p><span>Persona</span><strong>Loaded</strong></p>
       <p><span>Matrix link</span><strong>Node handshake complete</strong></p>
       <p><span>VR interface</span><strong>Full immersion engaged</strong></p>
-      <div class="archive-entry-progress"></div>
+      <div class="archive-entry-progress" style="--boot-block-count: ${blockCount}">${'<span></span>'.repeat(blockCount)}</div>
     </div>
-    <div class="archive-entry-jump" aria-hidden="true">
-      <canvas></canvas>
-      <div class="archive-entry-glow"></div>
-    </div>
-    <form method="dialog"><button type="submit" autofocus>Skip intro</button></form>
+    ${renderArchiveJump()}
+    <form method="dialog"><button type="submit" autofocus aria-label="Skip intro">Skip</button></form>
+  </dialog>`;
+}
+
+function renderJackOutConfirmation() {
+  return `<dialog id="archive-jack-out" class="archive-jack-out-confirmation" aria-labelledby="archive-jack-out-title" aria-describedby="archive-jack-out-description">
+    <h2 id="archive-jack-out-title">Terminate your simsense link?</h2>
+    <p id="archive-jack-out-description">Your persona will disconnect from the host.</p>
+    <form method="dialog">
+      <button type="submit" value="cancel" autofocus>[ Cancel ]</button>
+      <button type="submit" value="jack-out">[ Jack out ]</button>
+    </form>
   </dialog>`;
 }
 
@@ -105,48 +134,57 @@ function renderArchiveExit() {
   return `<dialog class="archive-exit" aria-label="Disconnecting from archive">
     <div class="archive-exit-screen" aria-hidden="true">
       <p class="archive-exit-command">C:\\MATRIX&gt; JACKOUT.EXE</p>
-      <p>&gt; CLOSING PERSONA SESSION <span>[OK]</span></p>
-      <p>&gt; RELEASING SIMSENSE LINK <span>[OK]</span></p>
-      <p>&gt; MATRIX CARRIER <span>[LOST]</span></p>
+      <p class="archive-exit-diagnostic"><span data-exit-line>&gt; CLOSING PERSONA SESSION</span> <span data-exit-result>[OK]</span></p>
+      <p class="archive-exit-diagnostic"><span data-exit-line>&gt; RELEASING SIMSENSE LINK</span> <span data-exit-result>[OK]</span></p>
+      <p class="archive-exit-diagnostic"><span data-exit-line>&gt; MATRIX CARRIER</span> <span data-exit-result>[LOST]</span></p>
       <p class="archive-exit-countdown">DISCONNECT IN <span>3</span><span>2</span><span>1</span></p>
       <p class="archive-exit-offline">LINK OFFLINE</p>
     </div>
     <div class="archive-exit-flash" aria-hidden="true"></div>
-    <form method="dialog"><button type="submit" autofocus>Skip shutdown</button></form>
+    <form method="dialog"><button type="submit" autofocus aria-label="Skip shutdown">Skip</button></form>
   </dialog>`;
 }
 
-function renderArchiveIndex(archivesBySlug: ArchivesBySlug, name = '', error?: string) {
+const archiveOptionsButton = `<button type="button" class="archive-options-trigger" aria-haspopup="dialog" aria-controls="archive-options">[ Options ]</button>`;
+
+function renderArchiveOptions() {
+  return `<dialog id="archive-options" class="archive-options" aria-labelledby="archive-options-title">
+      <h2 id="archive-options-title">Options</h2>
+      <fieldset id="archive-animation-options">
+        <legend>Animations</legend>
+        <label><input type="radio" name="archive-motion" value="off"> Off <small>Static visuals</small></label>
+        <label><input type="radio" name="archive-motion" value="reduced"> Reduced <small>Rotations and glow, instant camera transitions</small></label>
+        <label><input type="radio" name="archive-motion" value="smooth"> Smooth <small>Gentle camera travel and terminal intro</small></label>
+        <label><input type="radio" name="archive-motion" value="full"> Full <small>All effects and camera animations</small></label>
+      </fieldset>
+      <form method="dialog"><button type="submit">[ Done ]</button></form>
+    </dialog>`;
+}
+
+function renderArchiveIndex(archivesBySlug: ArchivesBySlug, script: string, name = '', error?: string) {
   const links = Array.from(archivesBySlug, ([slug, [archive, duplicate]]) =>
-    duplicate || archive.visibility === 'private' ? '' : `<li><a href="/${slug}">${escapeHtml(archive.title)}</a></li>`,
+    duplicate || archive.visibility === 'private' ? '' : `<li><a href="/${slug}"><span aria-hidden="true">&gt; </span>${escapeHtml(archive.title)}</a></li>`,
   ).join('');
 
   return page('Archives', `
-    <div class="archive-landing">
-      <div class="archive-landing-intro">
-        <h1>Explore the Matrix</h1>
-        <p>Some archives are still answering on the wireless grid. Jack in to follow their connections, open datastores, and see what was left behind.</p>
+    <h1>Wireless Matrix Archives</h1>
+    <p>Browse the public directory to jack into a node network and see what was left in its datastores.</p>
+    <section class="archive-terminal-section" aria-labelledby="public-archives">
+      <h2 id="public-archives">Public directory</h2>
+      ${links ? `<ul class="archive-list">${links}</ul>` : '<p>No public archives are available.</p>'}
+    </section>
+    <form action="/" method="get" class="archive-terminal-section archive-lookup">
+      <label for="archive-name">Archive name</label>
+      <p id="archive-lookup-hint">To connect to an unlisted archive, enter the name you were given.</p>
+      <div class="archive-lookup-row">
+        <span class="archive-lookup-prompt" aria-hidden="true">CONNECT&gt;</span>
+        <input id="archive-name" name="name" type="text" value="${escapeHtml(name)}" required autocomplete="off" spellcheck="false" aria-describedby="archive-lookup-hint${error ? ' archive-lookup-error' : ''}"${error ? ' aria-invalid="true"' : ''}>
+        <button type="submit">[ Connect ]</button>
       </div>
-      <div class="archive-landing-options">
-        <section aria-labelledby="public-archives">
-          <h2 id="public-archives">Public archives</h2>
-          ${links ? `<ul class="archive-list">${links}</ul>` : '<p>No public archives are available.</p>'}
-        </section>
-        <section aria-labelledby="connect-by-name">
-          <h2 id="connect-by-name">Connect by name</h2>
-          <p>Private archives aren’t listed here. Enter the name you were given to connect.</p>
-          <form action="/" method="get" class="archive-lookup">
-            <label for="archive-name">Archive name</label>
-            <div class="archive-lookup-row">
-              <input id="archive-name" name="name" type="text" value="${escapeHtml(name)}" required autocomplete="off" spellcheck="false"${error ? ' aria-invalid="true" aria-describedby="archive-lookup-error"' : ''}>
-              <button type="submit">Connect</button>
-            </div>
-            ${error ? `<p id="archive-lookup-error" role="alert">${escapeHtml(error)}</p>` : ''}
-          </form>
-        </section>
-      </div>
-    </div>
-  `);
+      ${error ? `<p id="archive-lookup-error" role="alert">${escapeHtml(error)}</p>` : ''}
+    </form>
+    ${archiveOptionsButton}
+  `, { terminal: true, script, overlay: renderArchiveOptions() });
 }
 
 function findArchivesByName(archives: ArchivesBySlug, name: string) {
@@ -169,9 +207,9 @@ function inlineStyle(properties: Record<string, string>) {
   return Object.entries(properties).map(([name, value]) => `${name}: ${value}`).join('; ');
 }
 
-function positionAttributes(sceneIcon: SceneIcon) {
+function positionAttributes(sceneIcon: SceneIcon, watched: boolean) {
   const { icon, world } = sceneIcon;
-  return `data-icon="${escapeHtml(icon._id)}" data-world-x="${world.x}" data-world-y="${world.y}" style="${inlineStyle(iconProperties(sceneIcon))}"`;
+  return `data-icon="${escapeHtml(icon._id)}" data-world-x="${world.x}" data-world-y="${world.y}"${icon.kind === 'portal' ? ' data-portal' : ''}${watched ? ' data-ice-watched aria-description="Watched by I.C.E."' : ''} style="${inlineStyle(iconProperties(sceneIcon))}"`;
 }
 
 function renderConnection(from: SceneIcon, to: SceneIcon, appearance?: 'secondary' | 'blocked') {
@@ -184,7 +222,8 @@ function renderConnection(from: SceneIcon, to: SceneIcon, appearance?: 'secondar
 function renderSymbol(icon: ArchiveIcon) {
   const kind = icon.kind ?? 'junction';
   const badge = kind === 'datastore' && icon.encrypted ? '<span class="graph-lock"></span>' : '';
-  return `<span class="graph-symbol graph-symbol--${kind}" aria-hidden="true">${badge}</span>`;
+  const artwork = kind === 'portal' ? portalArtwork : '';
+  return `<span class="graph-symbol graph-symbol--${kind}" aria-hidden="true">${badge}${artwork}</span>`;
 }
 
 function renderPasswordForm(icon: ArchiveIcon, action: string) {
@@ -204,12 +243,31 @@ function renderPasswordForm(icon: ArchiveIcon, action: string) {
   </dialog>`;
 }
 
-function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, startingId: string | null, fromId: string | null, approachId: string | null, script: string, images: ImageUrlBuilder, playEntry: boolean) {
-  const { connections, nearbyIcons, distantIcons, camera } = projectArchive(archive, icon._id, startingId, fromId);
+function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, startingId: string | null, fromId: string | null, approachId: string | null, script: string, images: ImageUrlBuilder, playEntry: boolean, debug: boolean, portalPath?: string) {
+  const { connections, positions, nearbyIcons, distantIcons, camera } = projectArchive(archive, icon._id, startingId, fromId);
   const current = { icon, world: camera.origin, ...projectIcon(camera.origin, camera) };
+  const iceNetwork = archive.icons.some(({ kind }) => kind === 'iceSpawner')
+    ? archive.icons.map(({ _id, title, kind, watched, watchRules, iceType, difficulty }) => {
+      const watches = new Map(watched.map((id) => [id, { id, arrival: 100, interaction: 0 }]));
+      for (const { id, arrival, interaction } of watchRules) {
+        if (id) watches.set(id, { id, arrival, interaction });
+      }
+      return {
+        id: _id,
+        point: positions.get(_id),
+        neighbors: [...(connections.get(_id) ?? [])],
+        gate: kind === 'gate',
+        spawner: kind === 'iceSpawner' ? { title, watched: [...watches.values()], type: iceType, difficulty } : null,
+      };
+    })
+    : null;
+  const watchedIcons = new Set(iceNetwork?.flatMap(({ spawner }) => spawner?.watched.map(({ id }) => id) ?? []));
 
   function destinationHref(targetId: string) {
-    return targetId === startingId ? path : `${path}?${new URLSearchParams({ icon: targetId })}`;
+    const params = new URLSearchParams();
+    if (debug) params.set('debug', '1');
+    if (targetId !== startingId) params.set('icon', targetId);
+    return params.size ? `${path}?${params}` : path;
   }
 
   const nearLinks = nearbyIcons.flatMap((source, index) =>
@@ -225,12 +283,12 @@ function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, starti
     const title = escapeHtml(neighbor.icon.title);
     return `
       ${renderConnection(current, neighbor, blocked ? 'blocked' : undefined)}
-      <div class="graph-position" ${positionAttributes(neighbor)}>
+      <div class="graph-position" ${positionAttributes(neighbor, watchedIcons.has(neighbor.icon._id))}>
         <span class="graph-pad" aria-hidden="true"></span>
         ${neighbor.icon.kind === 'gate' ? `
           <div class="graph-icon">
             <div class="graph-label graph-gate-label">
-              <button type="button" class="graph-gate-lock graph-enter-action" aria-label="Lock ${title}" aria-haspopup="dialog" aria-controls="gate-lock-window" hidden>Lock</button>
+              <button type="button" class="graph-gate-lock graph-enter-action" aria-label="Lock ${title}" aria-haspopup="dialog" aria-controls="gate-lock-window" hidden><span class="graph-action-eye" aria-hidden="true"></span><span class="graph-enter-action-text">Lock</span></button>
               <a class="graph-destination graph-label-text" ${attributes} draggable="false">${title}</a>
             </div>
             <a class="graph-destination" ${attributes} draggable="false" tabindex="-1" aria-hidden="true">${renderSymbol(neighbor.icon)}</a>
@@ -245,39 +303,48 @@ function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, starti
   const distantMarkup = distantIcons.map((destination) => `
     ${nearbyIcons.filter((source) => connections.get(source.icon._id)?.has(destination.icon._id))
       .map((source) => renderConnection(source, destination, 'secondary')).join('')}
-    <div class="graph-position graph-position--distant" ${positionAttributes(destination)}
+    <div class="graph-position graph-position--distant" ${positionAttributes(destination, watchedIcons.has(destination.icon._id))}
       role="img" aria-label="Distant icon">
       <span class="graph-pad" aria-hidden="true"></span>
       <span class="graph-icon graph-distant" aria-hidden="true">
-        ${destination.icon.kind === 'gate' ? renderSymbol(destination.icon) : '<span class="graph-symbol graph-symbol--junction"></span>'}
+        ${watchedIcons.has(destination.icon._id) ? '<span class="graph-label graph-watched-distant"></span>' : ''}
+        ${['gate', 'iceSpawner', 'portal'].includes(destination.icon.kind ?? '') ? renderSymbol(destination.icon) : '<span class="graph-symbol graph-symbol--junction"></span>'}
       </span>
     </div>
   `).join('');
 
   const datastore = icon.kind === 'datastore';
+  const portal = icon.kind === 'portal';
+  const actionLabel = portal ? 'Descend' : icon.encrypted ? 'Decrypt' : 'Enter';
+  const actionAttributes = portal
+    ? `data-portal-destination="${escapeHtml(portalPath ?? null)}"`
+    : `aria-haspopup="dialog" aria-controls="${icon.encrypted ? 'decrypt-window' : 'datastore-window'}"`;
   return page(archive.title ?? 'Archive', `
     <div class="dungeon-heading">
       <h1>${escapeHtml(archive.title)}</h1>
-      <a class="archive-disconnect" href="/">Disconnect</a>
+      <div class="dungeon-actions">
+        ${archiveOptionsButton}
+        <a class="archive-disconnect" href="/" aria-haspopup="dialog" aria-controls="archive-jack-out">[ Jack out ]</a>
+      </div>
     </div>
-    <section class="archive-graph" aria-label="Local archive graph" tabindex="0" data-camera="${escapeHtml(JSON.stringify(camera))}">
+    <section class="archive-graph" aria-label="Local archive graph" tabindex="0" data-camera="${escapeHtml(JSON.stringify(camera))}"${iceNetwork ? ` data-ice-network="${escapeHtml(JSON.stringify(iceNetwork))}"` : ''}>
       <canvas class="graph-floor" aria-hidden="true"></canvas>
       <div class="graph-world">
-        <div class="graph-position graph-position--current" ${positionAttributes(current)}>
+        <div class="graph-position graph-position--current" ${positionAttributes(current, watchedIcons.has(icon._id))}>
           <span class="graph-pad" aria-hidden="true"></span>
           <div class="graph-icon graph-current" aria-current="location">
-            ${icon.encrypted || datastore ? `
+            ${icon.encrypted || datastore || portal ? `
               <h2 class="graph-icon-heading" id="icon-title" tabindex="-1">
-                <button type="button" class="graph-enter${icon.encrypted ? ' graph-decrypt' : ''}" ${icon.kind === 'gate' ? 'data-gate-trigger' : ''} aria-haspopup="dialog" aria-controls="${icon.encrypted ? 'decrypt-window' : 'datastore-window'}">
+                <button type="button" class="graph-enter${icon.encrypted ? ' graph-decrypt' : ''}" ${icon.kind === 'gate' ? 'data-gate-trigger' : ''} ${actionAttributes}>
                   <span class="graph-label">
-                    <span class="graph-enter-action">${icon.encrypted ? 'Decrypt' : 'Enter'}</span>
+                    <span class="graph-enter-action"><span class="graph-action-eye" aria-hidden="true"></span><span class="graph-enter-action-text">${actionLabel}</span></span>
                     <span class="graph-label-text">${escapeHtml(icon.title)}</span>
                   </span>
                   ${renderSymbol(icon)}
                 </button>
               </h2>` : `
                 <h2 class="graph-label" id="icon-title" tabindex="-1">${escapeHtml(icon.title)}</h2>
-                <span class="graph-symbol graph-symbol--junction" aria-hidden="true"></span>`}
+                ${renderSymbol(icon)}`}
           </div>
         </div>
         ${nearLinks}
@@ -285,7 +352,44 @@ function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, starti
         ${distantMarkup}
       </div>
       ${nearbyIcons.length ? '' : '<p class="graph-empty">No connections from this icon.</p>'}
+      ${portal ? `
+        <p class="graph-action-status" role="status"></p>
+        ${renderArchiveJump(' graph-portal-jump')}
+        <button type="button" class="graph-portal-skip" hidden aria-label="Skip animation">Skip</button>` : ''}
+      ${iceNetwork ? `
+        <div class="graph-ice-hud">
+          <p class="graph-ice-status" role="status"></p>
+          <div class="graph-ice-readouts" hidden>
+            <p id="ice-tallies-label">Security tallies</p>
+            <ul class="graph-ice-tallies" role="list" aria-labelledby="ice-tallies-label" aria-live="polite" tabindex="0"></ul>
+          </div>
+        </div>` : ''}
     </section>
+    ${iceNetwork?.some(({ spawner }) => spawner?.type === 'white') ? `
+      <dialog class="datastore-window" id="ice-combat" aria-labelledby="ice-combat-title" aria-describedby="ice-combat-rules ice-program-rules">
+        <div class="datastore-titlebar"><h2 id="ice-combat-title">WHITE I.C.E. INTERCEPT</h2></div>
+        <div class="ice-combat">
+          <p id="ice-combat-rules">Drop I.C.E. integrity to zero before yours runs out. On a tie, both sides take 1 damage.</p>
+          <p id="ice-program-rules">Hack disrupts Analyze. Stealth evades Hack. Analyze exposes Stealth.</p>
+          <div class="ice-combat-integrity">
+            <div class="ice-integrity" data-integrity="decker">
+              <span id="decker-integrity-label">Your integrity</span>
+              <span class="ice-integrity-value" aria-hidden="true"></span>
+              <meter aria-labelledby="decker-integrity-label" min="0"></meter>
+            </div>
+            <div class="ice-integrity" data-integrity="ice">
+              <span id="ice-integrity-label">I.C.E. integrity</span>
+              <span class="ice-integrity-value" aria-hidden="true"></span>
+              <meter aria-labelledby="ice-integrity-label" min="0"></meter>
+            </div>
+          </div>
+          <p class="ice-combat-feedback" role="status"></p>
+          <div class="ice-combat-choices">
+            ${icePrograms.map((program) => `<button type="button" data-ice-move="${program}">${program}</button>`).join('')}
+          </div>
+          <form method="dialog"><button class="ice-combat-finish" type="submit">Jack out</button></form>
+        </div>
+      </dialog>` : ''}
     ${icon.kind === 'gate' || nearbyIcons.some(({ icon }) => icon.kind === 'gate') ? `
       <dialog class="datastore-window" id="gate-lock-window" aria-labelledby="gate-lock-title" aria-describedby="gate-lock-description">
         <div class="datastore-titlebar"><h2 id="gate-lock-title">Lock this gate?</h2></div>
@@ -310,7 +414,7 @@ function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, starti
         </form>
         <div class="icon-information">${icon.encrypted ? '' : renderDatastoreContent(icon, images)}</div>
       </dialog>` : ''}
-  `, script, `${playEntry ? renderArchiveEntry(archive.title ?? 'Archive') : ''}${renderArchiveExit()}`);
+  `, { script, overlay: `${playEntry ? renderArchiveEntry(archive.title ?? 'Archive') : ''}${renderArchiveExit()}${renderJackOutConfirmation()}${renderArchiveOptions()}` });
 }
 
 function cameFromLandingPage(request: IncomingMessage) {
@@ -334,7 +438,7 @@ async function readGamePassword(request: IncomingMessage) {
   return password && password.length <= 128 ? password : null;
 }
 
-export function createArchiveHandler(client: SanityClient | null, script: string): Connect.NextHandleFunction {
+export function createArchiveHandler(client: SanityClient | null, script: string, { allowDebug = false, optionsScript = '/src/archive-options.ts' } = {}): Connect.NextHandleFunction {
   return async function archives(request, response, next) {
     const url = new URL(request.url ?? '/', 'http://localhost');
     const segment = url.pathname.slice(1).replace(/\/$/, '');
@@ -347,8 +451,16 @@ export function createArchiveHandler(client: SanityClient | null, script: string
       return;
     }
 
-    if (!decrypt && slug && url.searchParams.has('from')) {
+    const debug = allowDebug && url.searchParams.get('debug') === '1'
+      && /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(request.headers.host ?? '');
+    const traveling = request.method === 'GET' && request.headers['x-archive-travel'] === '1'
+      && request.headers['sec-fetch-mode'] !== 'navigate';
+    const scrubIcon = !traveling && !debug && url.searchParams.has('icon');
+    const scrubDebug = !debug && url.searchParams.has('debug');
+    if (!decrypt && slug && (scrubIcon || scrubDebug || url.searchParams.has('from'))) {
       url.searchParams.delete('from');
+      if (scrubIcon) url.searchParams.delete('icon');
+      if (scrubDebug) url.searchParams.delete('debug');
       response.writeHead(302, { Location: url.pathname + url.search, 'Cache-Control': 'no-store' }).end();
       return;
     }
@@ -387,15 +499,15 @@ export function createArchiveHandler(client: SanityClient | null, script: string
 
       if (!slug) {
         const name = url.searchParams.get('name');
-        if (name === null) return send(200, renderArchiveIndex(archivesBySlug));
+        if (name === null) return send(200, renderArchiveIndex(archivesBySlug, optionsScript));
 
         const [match, duplicate] = findArchivesByName(archivesBySlug, name);
         if (!match) {
           const error = name.trim() ? 'No archive found with that name.' : 'Enter an archive name.';
-          return send(404, renderArchiveIndex(archivesBySlug, name, error));
+          return send(404, renderArchiveIndex(archivesBySlug, optionsScript, name, error));
         }
         if (duplicate || (archivesBySlug.get(match)?.length ?? 0) > 1) {
-          return send(409, renderArchiveIndex(archivesBySlug, name, 'More than one archive matches. Check the name you were given.'));
+          return send(409, renderArchiveIndex(archivesBySlug, optionsScript, name, 'More than one archive matches. Check the name you were given.'));
         }
         response.writeHead(302, { Location: `/${match}`, 'Cache-Control': 'no-store' }).end();
         return;
@@ -434,8 +546,13 @@ export function createArchiveHandler(client: SanityClient | null, script: string
       }
       const fromId = typeof from === 'string' ? from : null;
       const approachId = typeof approach === 'string' ? approach : fromId;
+      const path = `/${slug}`;
+      const portalArchive = icon.kind === 'portal' && icon.portalArchiveId !== entry._id
+        ? [...archivesBySlug].find(([, matches]) => matches.length === 1 && matches[0]._id === icon.portalArchiveId)
+        : undefined;
+      const portalPath = portalArchive ? `/${portalArchive[0]}${debug ? '?debug=1' : ''}` : undefined;
       const playEntry = !selectedId && cameFromLandingPage(request);
-      return send(200, renderArchive(archive, icon, `/${slug}`, startingId, fromId, approachId, script, images, playEntry));
+      return send(200, renderArchive(archive, icon, path, startingId, fromId, approachId, script, images, playEntry, debug, portalPath));
     } catch (error) {
       console.error('Archive page failed', error);
       return showMessage(503, 'The archives are temporarily unavailable.');

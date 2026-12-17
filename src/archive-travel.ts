@@ -1,3 +1,5 @@
+import './archive-options.ts';
+import { allowCinematics, allowMotion, useSmoothTravel } from './archive-motion.ts';
 import {
   drawArchiveGrid,
   datastoreDiveCamera,
@@ -5,29 +7,177 @@ import {
   connectionProperties,
   iconProperties,
   projectIcon,
+  groundViewPitch,
+  portalDescentCamera,
   type ArchiveCamera,
+  type GraphPoint,
 } from './archive-camera.ts';
-import { playArchiveEntry } from './archive-entry.ts';
+import { createJumpRenderer, playArchiveEntry } from './archive-entry.ts';
 import { playArchiveExit } from './archive-exit.ts';
+import { portalArtwork, portalThroatFraction, watchArchivePortals } from './archive-portal.ts';
+import { fightWhiteIce } from './archive-ice-combat.ts';
+import { advanceIce, animateIceDetection, drawIce, readButtonEyePosition, readIceNetwork, readWatchEyeColors, restoreWatchEyeColors, showIceIntent, spawnIce, type IceNetwork, type IceUnit } from './archive-ice.ts';
 
 const travelDuration = 520;
+const smoothTravelDuration = 820;
 const datastoreDiveDuration = 760;
 const datastoreReturnDuration = 480;
+const portalDescentDuration = 1500;
+const portalJumpStart = 600;
+const portalJumpDuration = 2020;
 const dragThreshold = 4;
 const graphSelector = '.archive-graph[data-camera]';
+const createArchiveRun = () => crypto.getRandomValues(new Uint32Array(2)).join('-');
+let archiveRun = createArchiveRun();
 const renderedCameras = new WeakMap<HTMLElement, ArchiveCamera>();
+let portalScene: ReturnType<typeof watchArchivePortals>;
 // A gate unlock has no reader content.
 const unlockedIcons = new Map<string, string | null>();
 const playerGatePasswords = new Map<string, string>();
+const exploredIcons = new Map<string, { point: GraphPoint; title: string; symbol: string; watched: boolean }>();
+let iceNetwork: IceNetwork = new Map();
+let iceUnits: IceUnit[] = [];
+let iceIntercepted = false;
+let detectingIce: string[] = [];
+let alertedIcon: string | undefined;
+let containmentNotice: ReturnType<typeof setTimeout> | undefined;
+let encounter: Promise<boolean> | undefined;
+const playerLockedGates = new Set<string>();
+const gateOpenForIce = (id: string) => unlockedIcons.get(id) === null;
 const graphResize = new ResizeObserver(([entry]) => {
   const graph = entry.target as HTMLElement;
   const floor = graph.querySelector<HTMLCanvasElement>('.graph-floor');
-  if (floor) drawArchiveGrid(floor, renderedCameras.get(graph) ?? getCamera(graph));
+  const camera = renderedCameras.get(graph) ?? getCamera(graph);
+  if (floor) drawArchiveGrid(floor, camera);
+  portalScene?.update(camera);
 });
 
-function observeGraph(graph: HTMLElement) {
+function observeGraph(graph: HTMLElement, eyeColors?: ReadonlyMap<string, string>) {
+  const camera = getCamera(graph);
+  const floor = graph.querySelector<HTMLCanvasElement>('.graph-floor');
+  if (floor) drawArchiveGrid(floor, camera);
+  showExploredIcons(graph, camera);
+  portalScene?.stop();
+  portalScene = watchArchivePortals(graph, camera);
+  if (eyeColors?.size) restoreWatchEyeColors(graph, eyeColors);
   graphResize.disconnect();
   graphResize.observe(graph);
+  drawIce(graph, iceNetwork, iceUnits, camera);
+  animateIceDetection(graph, detectingIce);
+  previewIceRoute(graph);
+}
+
+function showExploredIcons(graph: HTMLElement, camera: ArchiveCamera) {
+  const world = graph.querySelector('.graph-world');
+  const current = graph.querySelector<HTMLElement>('.graph-position--current');
+  if (!world || !current?.dataset.icon) return;
+
+  const title = current.querySelector('.graph-label-text')?.textContent
+    ?? current.querySelector('#icon-title')?.textContent ?? '';
+  exploredIcons.set(current.dataset.icon, {
+    point: { x: Number(current.dataset.worldX), y: Number(current.dataset.worldY) },
+    title: title.trim(),
+    symbol: current.querySelector('.graph-symbol')?.className ?? 'graph-symbol graph-symbol--junction',
+    watched: current.dataset.iceWatched !== undefined,
+  });
+
+  const rendered = new Set(Array.from(graph.querySelectorAll<HTMLElement>('[data-icon]'), (icon) => icon.dataset.icon));
+  for (const [id, explored] of exploredIcons) {
+    if (rendered.has(id)) continue;
+
+    const marker = document.createElement('div');
+    marker.className = 'graph-position graph-position--distant graph-position--explored';
+    marker.dataset.icon = id;
+    marker.dataset.worldX = String(explored.point.x);
+    marker.dataset.worldY = String(explored.point.y);
+    marker.setAttribute('role', 'img');
+    marker.setAttribute('aria-label', `Explored icon: ${explored.title}`);
+    if (explored.watched) {
+      marker.dataset.iceWatched = '';
+      marker.setAttribute('aria-description', 'Watched by I.C.E.');
+    }
+
+    const pad = document.createElement('span');
+    pad.className = 'graph-pad';
+    const icon = document.createElement('span');
+    icon.className = 'graph-icon graph-distant';
+    const glyph = document.createElement('span');
+    glyph.className = explored.symbol;
+    if (glyph.classList.contains('graph-symbol--portal')) {
+      marker.setAttribute('data-portal', '');
+      glyph.innerHTML = portalArtwork;
+    }
+    const label = document.createElement('span');
+    label.className = 'graph-label';
+    label.textContent = explored.title;
+    icon.append(glyph, label);
+    marker.append(pad, icon);
+    applyProperties(marker, iconProperties(projectIcon(explored.point, camera)));
+    world.prepend(marker);
+  }
+}
+
+function previewIceRoute(graph: HTMLElement, buttonEyeOrigin?: DOMRect) {
+  const player = graph.querySelector<HTMLElement>('.graph-position--current')?.dataset.icon;
+  if (player) showIceIntent(graph, iceNetwork, iceUnits, player, gateOpenForIce, alertedIcon, containmentNotice !== undefined, buttonEyeOrigin);
+}
+
+function commitIceTurn(next: IceUnit[], icon: string, moved: boolean) {
+  const newlyAlerted = next.filter((unit, index) =>
+    unit.status === 'pursuing' && iceUnits[index].status !== 'pursuing',
+  ).map(({ spawner }) => spawner);
+  if (moved || newlyAlerted.length) {
+    detectingIce = newlyAlerted;
+    alertedIcon = newlyAlerted.length ? icon : undefined;
+  }
+  if (next.some((unit, index) => unit.status === 'contained' && iceUnits[index].status === 'pursuing')
+    && !next.some(({ status }) => status === 'pursuing')) {
+    clearTimeout(containmentNotice);
+    containmentNotice = setTimeout(() => {
+      containmentNotice = undefined;
+      const graph = document.querySelector<HTMLElement>(graphSelector);
+      if (graph) previewIceRoute(graph);
+    }, 3000);
+  } else if (next.some(({ status }) => status === 'pursuing')) {
+    clearTimeout(containmentNotice);
+    containmentNotice = undefined;
+  }
+  iceUnits = next;
+}
+
+function interceptingIce(player: string) {
+  return iceUnits.filter(({ at, status }) => at === player && status === 'pursuing');
+}
+
+function forceJackOut(interceptor: 'black' | 'white') {
+  iceIntercepted = true;
+  if (!playArchiveExit('/', interceptor)) location.replace('/');
+  return false;
+}
+
+async function resolveIceIntercept(graph: HTMLElement, player: string) {
+  const attackers = interceptingIce(player);
+  if (attackers.some(({ type }) => type === 'black')) return forceJackOut('black');
+  for (const attacker of attackers) {
+    const dialog = graph.parentElement?.querySelector<HTMLDialogElement>('#ice-combat');
+    if (!dialog || !await fightWhiteIce(dialog, attacker.difficulty)) return forceJackOut('white');
+    iceUnits = iceUnits.filter((unit) => unit.spawner !== attacker.spawner);
+    drawIce(graph, iceNetwork, iceUnits, renderedCameras.get(graph) ?? getCamera(graph));
+    previewIceRoute(graph);
+  }
+  return true;
+}
+
+async function checkIceIntercept(graph: HTMLElement, player: string) {
+  if (encounter) return encounter;
+  if (!interceptingIce(player).length) return true;
+  document.querySelector<HTMLDialogElement>('#archive-options[open], #archive-jack-out[open]')?.close();
+  encounter = resolveIceIntercept(graph, player);
+  try {
+    return await encounter;
+  } finally {
+    encounter = undefined;
+  }
 }
 let pending: AbortController | undefined;
 let gateDepartureId: string | undefined;
@@ -51,6 +201,7 @@ function applyProperties(element: HTMLElement, properties: Record<string, string
 }
 
 function sceneRenderer(graph: HTMLElement) {
+  const startingIce = iceUnits;
   const icons = Array.from(graph.querySelectorAll<HTMLElement>('[data-icon]'), (element) => ({
     element,
     id: element.dataset.icon,
@@ -59,7 +210,7 @@ function sceneRenderer(graph: HTMLElement) {
   const connections = Array.from(graph.querySelectorAll<HTMLElement>('[data-from][data-to]'));
   const floor = graph.querySelector<HTMLCanvasElement>('.graph-floor');
 
-  return (camera: ArchiveCamera) => {
+  return (camera: ArchiveCamera, nextIce?: IceUnit[], progress?: number) => {
     if (floor) drawArchiveGrid(floor, camera);
     renderedCameras.set(graph, camera);
 
@@ -76,17 +227,17 @@ function sceneRenderer(graph: HTMLElement) {
 
       applyProperties(connection, connectionProperties(from, to));
     }
+    drawIce(graph, iceNetwork, startingIce, camera, nextIce, progress);
+    portalScene?.update(camera);
   };
 }
 
-function animateCamera(
-  graph: HTMLElement,
+function animateFrames(
   duration: number,
   signal: AbortSignal,
-  cameraAt: (progress: number) => ArchiveCamera,
+  draw: (elapsed: number) => void,
+  ready = () => true,
 ) {
-  const draw = sceneRenderer(graph);
-
   return new Promise<void>((resolve) => {
     let firstFrame: number | undefined;
 
@@ -97,11 +248,10 @@ function animateCamera(
       }
 
       firstFrame ??= timestamp;
-      const progress = Math.min((timestamp - firstFrame) / duration, 1);
-      const eased = progress * progress * (3 - 2 * progress);
-      draw(cameraAt(eased));
+      const elapsed = timestamp - firstFrame;
+      draw(elapsed);
 
-      if (progress === 1) resolve();
+      if (elapsed >= duration && ready()) resolve();
       else requestAnimationFrame(frame);
     }
 
@@ -109,9 +259,25 @@ function animateCamera(
   });
 }
 
+function animateCamera(
+  graph: HTMLElement,
+  duration: number,
+  signal: AbortSignal,
+  cameraAt: (progress: number) => ArchiveCamera,
+  nextIce?: IceUnit[],
+  ease = (progress: number) => progress * progress * (3 - 2 * progress),
+) {
+  const draw = sceneRenderer(graph);
+  return animateFrames(duration, signal, (elapsed) => {
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = ease(progress);
+    draw(cameraAt(eased), nextIce, eased);
+  });
+}
+
 async function enterDatastore(graph: HTMLElement, dialog: HTMLDialogElement) {
   if (pending || dialog.open) return;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!allowCinematics()) {
     dialog.showModal();
     return;
   }
@@ -138,7 +304,188 @@ async function enterDatastore(graph: HTMLElement, dialog: HTMLDialogElement) {
   }
 }
 
+async function takeIceAction(graph: HTMLElement, icon?: string, buttonEyeOrigin?: DOMRect) {
+  const player = graph.querySelector<HTMLElement>('.graph-position--current')?.dataset.icon;
+  if (!player || !iceUnits.length) return true;
+  const target = icon ?? player;
+  const turn = { player, icon: target, event: 'interaction' } as const;
+  const nextIce = advanceIce(iceNetwork, iceUnits, turn, gateOpenForIce, playerLockedGates);
+  const camera = renderedCameras.get(graph) ?? getCamera(graph);
+  const moved = nextIce.some(({ at }, index) => at !== iceUnits[index].at);
+  if (moved && allowMotion()) {
+    finishDrag();
+    const controller = new AbortController();
+    pending = controller;
+    try {
+      const animation = animateCamera(graph, travelDuration, controller.signal, () => camera, nextIce);
+      commitIceTurn(nextIce, target, false);
+      await animation;
+      if (controller.signal.aborted) return false;
+    } finally {
+      if (pending === controller) pending = undefined;
+    }
+  } else {
+    commitIceTurn(nextIce, target, false);
+  }
+
+  drawIce(graph, iceNetwork, iceUnits, camera);
+  animateIceDetection(graph, detectingIce);
+  previewIceRoute(graph, buttonEyeOrigin);
+  return checkIceIntercept(graph, player);
+}
+
+async function descendPortal(button: HTMLButtonElement) {
+  const page = button.closest<HTMLElement>('main.archive-page');
+  const graph = button.closest<HTMLElement>(graphSelector);
+  if (!page || !graph || pending || button.disabled) return;
+
+  const status = graph.querySelector('.graph-action-status');
+  const destination = button.dataset.portalDestination;
+  if (!destination) {
+    if (status) status.textContent = 'Destination unavailable.';
+    return;
+  }
+
+  if (status) status.textContent = '';
+  button.disabled = true;
+  let descent: AbortController | undefined;
+  try {
+    if (!await takeIceAction(graph) || !graph.isConnected || pending) return;
+
+    finishDrag();
+    const controller = new AbortController();
+    const { signal } = controller;
+    descent = pending = controller;
+    let destinationReady = false;
+    const loading = loadArchivePage(destination, { signal }).catch(() => undefined).finally(() => {
+      destinationReady = true;
+    });
+    const start = renderedCameras.get(graph) ?? getCamera(graph);
+    const animate = allowCinematics();
+    const jumpLayer = animate ? graph.querySelector<HTMLElement>('.graph-portal-jump') : null;
+    const skip = animate ? graph.querySelector<HTMLButtonElement>('.graph-portal-skip') : null;
+    const motion = new AbortController();
+    signal.addEventListener('abort', () => motion.abort(), { once: true });
+    const restore = () => {
+      button.disabled = false;
+      if (pending !== controller) return;
+      pending = undefined;
+      graph.removeAttribute('data-descending');
+      graph.style.removeProperty('--portal-descent');
+      graph.style.removeProperty('--portal-jump');
+      const restoreFocus = document.activeElement === skip || document.activeElement === graph;
+      if (skip) skip.hidden = true;
+      if (jumpLayer) jumpLayer.hidden = false;
+      if (animate && graph.isConnected) {
+        sceneRenderer(graph)(start);
+        if (restoreFocus) button.focus({ preventScroll: true });
+      }
+    };
+    signal.addEventListener('abort', restore, { once: true });
+    // Restore the portal and controls if Back brings this document out of the page cache.
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) controller.abort();
+    }, { signal });
+
+    if (animate) {
+      graph.setAttribute('data-descending', '');
+      if (skip) {
+        skip.addEventListener('click', () => motion.abort(), { once: true, signal });
+        skip.hidden = false;
+        skip.focus({ preventScroll: true });
+      }
+      const canvas = jumpLayer?.querySelector('canvas');
+      const vortex = button.querySelector('.graph-portal-art');
+      const drawJump = canvas && createJumpRenderer(canvas, 1.7);
+      const drawScene = sceneRenderer(graph);
+      const duration = portalJumpStart + portalJumpDuration;
+      let reachedVortex = false;
+      const jumpHeight = 0.37;
+      let throatY = jumpHeight;
+      signal.addEventListener('abort', () => jumpLayer?.style.removeProperty('--jump-center-y'), { once: true });
+      await animateFrames(duration, motion.signal, (elapsed) => {
+        if (!reachedVortex) {
+          const descent = Math.min(1, elapsed / portalDescentDuration);
+          const eased = descent * descent * (3 - 2 * descent);
+          graph.style.setProperty('--portal-descent', String(eased));
+          const camera = portalDescentCamera(start, eased);
+          drawScene(camera);
+          if (elapsed >= portalJumpStart && vortex && jumpLayer) {
+            const spriteBounds = vortex.getBoundingClientRect();
+            const jumpBounds = jumpLayer.getBoundingClientRect();
+            const { ground } = projectIcon(camera.origin, camera);
+            const viewPitch = groundViewPitch(ground, camera);
+            if (jumpBounds.height > 0) {
+              throatY = (spriteBounds.top - jumpBounds.top + spriteBounds.height * portalThroatFraction(viewPitch))
+                / jumpBounds.height;
+            }
+          }
+          reachedVortex = descent === 1;
+        }
+        if (elapsed >= portalJumpStart) {
+          const jumpTime = (elapsed - portalJumpStart) / portalJumpDuration;
+          const jump = Math.min(1, jumpTime);
+          graph.style.setProperty('--portal-jump', String(jump));
+          // Follow the throat until the jump layer has covered the vortex.
+          const lift = Math.min(1, Math.max(0, (jump - 0.35) / 0.5));
+          const centerY = throatY + (jumpHeight - throatY) * lift * lift * (3 - 2 * lift);
+          jumpLayer?.style.setProperty('--jump-center-y', `${centerY * 100}%`);
+          drawJump?.(jumpTime, centerY);
+        }
+      }, () => destinationReady);
+      if (motion.signal.aborted && !signal.aborted && !destinationReady) {
+        graph.focus({ preventScroll: true });
+        if (skip) skip.hidden = true;
+        if (jumpLayer) jumpLayer.hidden = true;
+        graph.style.removeProperty('--portal-descent');
+        drawScene(start);
+        if (status) status.textContent = 'Loading destination archive…';
+      }
+    }
+    const next = await loading;
+    if (signal.aborted || !graph.isConnected) return;
+    if (!next) {
+      if (status) status.textContent = 'Could not load the destination archive. Try again.';
+      return;
+    }
+
+    const nextRun = createArchiveRun();
+    history.pushState({ archiveTravel: nextRun }, '', next.url);
+    archiveRun = nextRun;
+    const revealLayer = motion.signal.aborted ? null : jumpLayer;
+    if (revealLayer) {
+      revealLayer.classList.add('graph-portal-jump--arrival');
+      next.graph.append(revealLayer);
+      if (skip) next.graph.append(skip);
+    }
+    page.replaceWith(next.page);
+    document.title = next.title;
+    const startingId = initializeArchive(next.graph);
+
+    if (revealLayer) {
+      skip?.focus({ preventScroll: true });
+      const reveal = revealLayer.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 450,
+        easing: 'ease-out',
+        fill: 'forwards',
+      });
+      motion.signal.addEventListener('abort', () => reveal.cancel(), { once: true });
+      await reveal.finished.catch(() => undefined);
+      revealLayer.remove();
+      skip?.remove();
+    }
+    if (signal.aborted) return;
+    (next.page.querySelector<HTMLElement>('#icon-title') ?? next.graph).focus({ preventScroll: true });
+    if (startingId) await checkIceIntercept(next.graph, startingId);
+  } finally {
+    descent?.abort();
+    button.disabled = false;
+  }
+}
+
 function updateIconAccess(page: HTMLElement) {
+  const graph = page.querySelector<HTMLElement>(graphSelector);
+  if (graph) previewIceRoute(graph);
   const gateTrigger = page.querySelector<HTMLButtonElement>('[data-gate-trigger]');
   const currentId = gateTrigger?.closest<HTMLElement>('[data-icon]')?.dataset.icon;
   if (gateTrigger && currentId) {
@@ -161,7 +508,7 @@ function updateIconAccess(page: HTMLElement) {
     gateTrigger.classList.toggle('graph-decrypt', !unlocked);
     gateTrigger.classList.toggle('graph-gate-lock', unlocked);
     gateTrigger.setAttribute('aria-controls', unlocked ? 'gate-lock-window' : 'decrypt-window');
-    const action = gateTrigger.querySelector('.graph-enter-action');
+    const action = gateTrigger.querySelector('.graph-enter-action-text');
     if (action) action.textContent = unlocked ? 'Lock' : 'Decrypt';
   }
 
@@ -187,7 +534,7 @@ function updateIconAccess(page: HTMLElement) {
   form.closest('dialog')?.remove();
   trigger.classList.remove('graph-decrypt');
   trigger.setAttribute('aria-controls', dialog.id);
-  const action = trigger.querySelector('.graph-enter-action');
+  const action = trigger.querySelector('.graph-enter-action-text');
   if (action) action.textContent = 'Enter';
   return dialog;
 }
@@ -221,11 +568,15 @@ async function confirmGateLock(button: HTMLButtonElement) {
   password.value = '';
   if (dialog.returnValue !== 'lock' || pending || !page.isConnected || unlockedIcons.get(iconId) !== null) return;
 
+  const buttonEyeOrigin = readButtonEyePosition(position);
   if (newPassword) playerGatePasswords.set(iconId, newPassword);
   unlockedIcons.delete(iconId);
+  playerLockedGates.add(iconId);
   if (atGate) gateDepartureId = iconId;
   updateIconAccess(page);
   if (button.hidden) position.querySelector<HTMLElement>('.graph-destination[href]')?.focus({ preventScroll: true });
+  const graph = page.querySelector<HTMLElement>(graphSelector);
+  if (graph) await takeIceAction(graph, iconId, buttonEyeOrigin);
 }
 
 async function decryptIcon(form: HTMLFormElement) {
@@ -263,12 +614,15 @@ async function decryptIcon(form: HTMLFormElement) {
     const content = !response || response.status === 204 ? null : await response.text();
     if (!dialog.open || controller.signal.aborted) return;
 
+    const buttonEyeOrigin = readButtonEyePosition(graph.querySelector('.graph-position--current'));
     unlockedIcons.set(iconId, content);
+    playerLockedGates.delete(iconId);
     form.reset();
     status.textContent = '';
     dialog.removeEventListener('close', cancel);
     dialog.close();
     const reader = updateIconAccess(page);
+    if (!await takeIceAction(graph, iconId, buttonEyeOrigin)) return;
     if (reader) void enterDatastore(graph, reader);
     else page.querySelector<HTMLElement>('.graph-destination[href]')?.focus({ preventScroll: true });
   } catch {
@@ -284,7 +638,18 @@ function readTrail(state: { trail?: unknown } | null): string[] {
   return Array.isArray(trail) && trail.every((id) => typeof id === 'string') ? trail : [];
 }
 
-async function travel(url: string, trail: string[], mode: 'push' | 'pop' | 'restore') {
+async function loadArchivePage(url: string, options: RequestInit) {
+  const response = await fetch(url, options);
+  if (!response.ok) throw new Error('Archive page unavailable');
+
+  const result = new DOMParser().parseFromString(await response.text(), 'text/html');
+  const page = result.querySelector<HTMLElement>('main.archive-page');
+  const graph = page?.querySelector<HTMLElement>(graphSelector);
+  if (!page || !graph) throw new Error('Archive graph unavailable');
+  return { page, graph, title: result.title, url: response.url };
+}
+
+async function travel(url: string, trail: string[], mode: 'push' | 'pop') {
   finishDrag();
   pending?.abort();
   const controller = new AbortController();
@@ -300,36 +665,50 @@ async function travel(url: string, trail: string[], mode: 'push' | 'pop' | 'rest
     const approach = mode === 'push'
       ? graph?.querySelector<HTMLElement>('.graph-position--current')?.dataset.icon
       : history.state?.approach;
-    const headers = new Headers();
+    const headers = new Headers({ 'X-Archive-Travel': '1' });
     if (from) headers.set('X-Archive-From', from);
     if (typeof approach === 'string') headers.set('X-Archive-Approach', approach);
-    const response = await fetch(url, {
+    const { page: nextPage, graph: nextGraph, title } = await loadArchivePage(url, {
       signal: controller.signal,
       headers,
     });
-    if (!response.ok) throw new Error('Archive page unavailable');
+    if (!page || !graph) throw new Error('Current archive graph unavailable');
+    const currentId = graph.querySelector<HTMLElement>('.graph-position--current')?.dataset.icon;
+    const nextId = nextGraph.querySelector<HTMLElement>('.graph-position--current')?.dataset.icon;
+    const arrival = currentId && nextId && nextId !== currentId
+      ? { player: currentId, icon: nextId, event: 'arrival' } as const : undefined;
+    const nextIce = arrival
+      ? advanceIce(iceNetwork, iceUnits, arrival, gateOpenForIce, playerLockedGates)
+      : iceUnits;
 
-    const nextDocument = new DOMParser().parseFromString(await response.text(), 'text/html');
-    const nextPage = nextDocument.querySelector<HTMLElement>('main.archive-page');
-    const nextGraph = nextPage?.querySelector<HTMLElement>(graphSelector);
-    if (!page || !graph || !nextPage || !nextGraph) throw new Error('Archive graph unavailable');
-
-    if (mode !== 'restore' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const smoothTravel = useSmoothTravel();
+    const animateTravel = smoothTravel || allowCinematics();
+    if (animateTravel) {
       const start = renderedCameras.get(graph) ?? getCamera(graph);
       const destination = getCamera(nextGraph);
-      await animateCamera(graph, travelDuration, controller.signal, (progress) => interpolateCamera(start, destination, progress));
+      await animateCamera(
+        graph,
+        smoothTravel ? smoothTravelDuration : travelDuration,
+        controller.signal,
+        (progress) => interpolateCamera(start, destination, progress),
+        nextIce,
+        smoothTravel ? (progress) => progress ** 3 * (10 + progress * (-15 + 6 * progress)) : undefined,
+      );
     }
     if (controller.signal.aborted) return;
 
-    if (mode === 'push') history.pushState({ archiveTravel: true, trail, approach }, '', url);
-    if (gateDepartureId && nextGraph.querySelector<HTMLElement>('.graph-position--current')?.dataset.icon !== gateDepartureId) {
+    if (mode === 'push') history.pushState({ archiveTravel: archiveRun, trail, approach }, '', url);
+    if (gateDepartureId && nextId !== gateDepartureId) {
       gateDepartureId = undefined;
     }
+    if (arrival) commitIceTurn(nextIce, arrival.icon, true);
     if (unlockedIcons.size || gateDepartureId) updateIconAccess(nextPage);
+    const eyeColors = animateTravel ? readWatchEyeColors(graph) : undefined;
     page.replaceWith(nextPage);
-    observeGraph(nextGraph);
-    document.title = nextDocument.title;
-    if (mode !== 'restore') nextPage.querySelector<HTMLElement>('#icon-title')?.focus({ preventScroll: true });
+    observeGraph(nextGraph, eyeColors);
+    document.title = title;
+    nextPage.querySelector<HTMLElement>('#icon-title')?.focus({ preventScroll: true });
+    if (nextId) await checkIceIntercept(nextGraph, nextId);
   } catch {
     if (controller.signal.aborted) return;
     if (mode === 'push') location.assign(url);
@@ -361,7 +740,7 @@ document.addEventListener('pointerdown', (event) => {
     || event.button !== 0 || !event.isPrimary || drag
   ) return;
   suppressPointerClick = false;
-  if (pending || !(event.target instanceof Element)) return;
+  if (pending || !(event.target instanceof Element) || event.target.closest('.graph-ice-tallies')) return;
 
   const graph = event.target.closest<HTMLElement>(graphSelector);
   if (!graph) return;
@@ -408,7 +787,8 @@ window.addEventListener('blur', () => finishDrag());
 document.addEventListener('keydown', (event) => {
   if (
     pending || drag || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey
-    || !(event.target instanceof Element) || !['ArrowLeft', 'ArrowRight'].includes(event.key)
+    || !(event.target instanceof Element) || event.target.closest('.graph-ice-tallies')
+    || !['ArrowLeft', 'ArrowRight'].includes(event.key)
   ) return;
 
   const graph = event.target.closest<HTMLElement>(graphSelector);
@@ -420,13 +800,48 @@ document.addEventListener('keydown', (event) => {
   sceneRenderer(graph)({ ...camera, heading: camera.heading + turn });
 });
 
-const initialGraph = document.querySelector<HTMLElement>(graphSelector);
-if (initialGraph) observeGraph(initialGraph);
-playArchiveEntry();
+function initializeArchive(graph: HTMLElement) {
+  unlockedIcons.clear();
+  playerGatePasswords.clear();
+  playerLockedGates.clear();
+  exploredIcons.clear();
+  gateDepartureId = undefined;
+  iceIntercepted = false;
+  detectingIce = [];
+  alertedIcon = undefined;
+  clearTimeout(containmentNotice);
+  containmentNotice = undefined;
 
-const initialTrail = readTrail(history.state);
-history.replaceState({ ...history.state, archiveTravel: true, trail: initialTrail }, '');
-if (initialTrail.length || typeof history.state?.approach === 'string') void travel(location.href, initialTrail, 'restore');
+  iceNetwork = readIceNetwork(graph);
+  iceUnits = spawnIce(iceNetwork);
+  const startingId = graph.querySelector<HTMLElement>('.graph-position--current')?.dataset.icon;
+  if (startingId) {
+    const turn = { player: startingId, icon: startingId, event: 'arrival' } as const;
+    commitIceTurn(advanceIce(iceNetwork, iceUnits, turn, gateOpenForIce, playerLockedGates), startingId, true);
+  }
+  observeGraph(graph);
+  return startingId;
+}
+
+async function startArchive() {
+  const graph = document.querySelector<HTMLElement>(graphSelector);
+  if (!graph) return;
+
+  history.replaceState({ archiveTravel: archiveRun }, '');
+  const startingId = initializeArchive(graph);
+  if (startingId && interceptingIce(startingId).length) {
+    await checkIceIntercept(graph, startingId);
+  } else {
+    playArchiveEntry();
+  }
+}
+document.addEventListener('archive-motion-change', () => {
+  const graph = document.querySelector<HTMLElement>(graphSelector);
+  if (!graph) return;
+  portalScene?.stop();
+  portalScene = watchArchivePortals(graph, renderedCameras.get(graph) ?? getCamera(graph));
+});
+void startArchive();
 
 document.addEventListener('submit', (event) => {
   if (!(event.target instanceof HTMLFormElement) || !event.target.matches('.icon-decrypt')) return;
@@ -448,14 +863,31 @@ document.addEventListener('click', (event) => {
   }
 
   const disconnect = event.target.closest<HTMLAnchorElement>('.archive-disconnect[href]');
-  if (disconnect && playArchiveExit(disconnect.href)) {
+  if (disconnect) {
+    const confirmation = document.querySelector<HTMLDialogElement>('#archive-jack-out');
+    if (!confirmation) return;
     event.preventDefault();
+    if (confirmation.open) return;
+
+    confirmation.returnValue = '';
+    confirmation.addEventListener('close', () => {
+      if (confirmation.returnValue !== 'jack-out') return;
+      pending?.abort();
+      if (!playArchiveExit(disconnect.href)) location.assign(disconnect.href);
+    }, { once: true });
+    confirmation.showModal();
     return;
   }
 
   const lock = event.target.closest<HTMLButtonElement>('.graph-gate-lock');
   if (lock) {
     void confirmGateLock(lock);
+    return;
+  }
+
+  const portal = event.target.closest<HTMLButtonElement>('[data-portal-destination]');
+  if (portal) {
+    void descendPortal(portal);
     return;
   }
 
@@ -466,7 +898,9 @@ document.addEventListener('click', (event) => {
     const dialog = graph?.parentElement?.querySelector<HTMLDialogElement>(encrypted ? '#decrypt-window' : '#datastore-window');
     if (!graph || !dialog || pending || dialog.open) return;
     if (encrypted) dialog.showModal();
-    else void enterDatastore(graph, dialog);
+    else void takeIceAction(graph).then((safe) => {
+      if (safe) return enterDatastore(graph, dialog);
+    });
     return;
   }
 
@@ -486,7 +920,19 @@ document.addEventListener('click', (event) => {
   void travel(link.href, nextTrail, 'push');
 });
 
-window.addEventListener('popstate', (event) => {
-  document.querySelector<HTMLDialogElement>('.archive-exit[open]')?.close();
-  if (event.state?.archiveTravel) void travel(location.href, readTrail(event.state), 'pop');
+let popSequence = 0;
+window.addEventListener('popstate', async (event) => {
+  const sequence = ++popSequence;
+  if (encounter) await encounter;
+  if (sequence !== popSequence) return;
+  if (iceIntercepted) {
+    location.replace('/');
+    return;
+  }
+  document.querySelector<HTMLDialogElement>('.archive-exit[open], #archive-jack-out[open]')?.close();
+  if (event.state?.archiveTravel === archiveRun) {
+    void travel(location.href, readTrail(event.state), 'pop');
+  } else if (event.state?.archiveTravel) {
+    location.reload();
+  }
 });

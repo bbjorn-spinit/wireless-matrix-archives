@@ -96,6 +96,20 @@ export function datastoreDiveCamera(camera: ArchiveCamera, progress: number): Ar
   };
 }
 
+export function portalDescentCamera(camera: ArchiveCamera, progress: number): ArchiveCamera {
+  const pull = progress ** 1.8;
+  const advance = standOff * pull;
+  const rise = 0.09 * Math.sin(Math.PI * progress) - 0.012 * pull;
+  const lookDown = Math.atan2(eyeHeight + rise, standOff - advance);
+  const aim = 1 - (1 - progress) ** 2;
+
+  return { ...camera, advance, rise, tilt: (lookDown - pitch) * aim };
+}
+
+export function groundViewPitch(ground: ViewPoint, camera: ArchiveCamera) {
+  return Math.atan2(ground.y, ground.depth) + pitch + (camera.tilt ?? 0);
+}
+
 function pointProperties(point: GraphPoint) {
   return {
     '--x': `calc(50% + ${point.x}cqmin)`,

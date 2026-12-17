@@ -46,7 +46,7 @@ function layoutArchive(connections: Map<string, Set<string>>, startingId: string
   return positions;
 }
 
-export function projectArchive(archive: Archive, currentId: string, startingId: string | null, fromId: string | null) {
+export function projectArchive(archive: Archive, currentId: string, startingId: string | null, heading: number) {
   const connections = buildConnections(archive.icons);
   const positions = layoutArchive(connections, startingId);
   const origin = positions.get(currentId) ?? { x: 0, y: 0 };
@@ -56,8 +56,6 @@ export function projectArchive(archive: Archive, currentId: string, startingId: 
     _id !== currentId && !neighborIds.has(_id)
     && neighbors.some((neighbor) => connections.get(neighbor._id)?.has(_id)),
   );
-  const previous = fromId && neighborIds.has(fromId) ? positions.get(fromId) : undefined;
-  const heading = previous ? Math.atan2(origin.x - previous.x, origin.y - previous.y) : 0;
   const camera: ArchiveCamera = { origin, heading };
   const place = (icon: Archive['icons'][number]) => {
     const world = positions.get(icon._id) ?? origin;

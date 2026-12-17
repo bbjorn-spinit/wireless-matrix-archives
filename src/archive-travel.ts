@@ -633,11 +633,6 @@ async function decryptIcon(form: HTMLFormElement) {
   }
 }
 
-function readTrail(state: { trail?: unknown } | null): string[] {
-  const trail = state?.trail;
-  return Array.isArray(trail) && trail.every((id) => typeof id === 'string') ? trail : [];
-}
-
 async function loadArchivePage(url: string, options: RequestInit) {
   const response = await fetch(url, options);
   if (!response.ok) throw new Error('Archive page unavailable');
@@ -649,7 +644,7 @@ async function loadArchivePage(url: string, options: RequestInit) {
   return { page, graph, title: result.title, url: response.url };
 }
 
-async function travel(url: string, trail: string[], mode: 'push' | 'pop') {
+async function travel(url: string, mode: 'push' | 'pop', target?: HTMLElement) {
   finishDrag();
   pending?.abort();
   const controller = new AbortController();
@@ -661,19 +656,35 @@ async function travel(url: string, trail: string[], mode: 'push' | 'pop') {
   graph?.setAttribute('aria-busy', 'true');
 
   try {
-    const from = trail.at(-1);
-    const approach = mode === 'push'
-      ? graph?.querySelector<HTMLElement>('.graph-position--current')?.dataset.icon
-      : history.state?.approach;
-    const headers = new Headers({ 'X-Archive-Travel': '1' });
-    if (from) headers.set('X-Archive-From', from);
+    if (!page || !graph) throw new Error('Current archive graph unavailable');
+    const start = renderedCameras.get(graph) ?? getCamera(graph);
+    const currentId = graph.querySelector<HTMLElement>('.graph-position--current')?.dataset.icon;
+    const approach = mode === 'push' ? currentId : history.state?.approach;
+
+    const destinationUrl = new URL(url, location.href);
+    const targetId = destinationUrl.searchParams.get('icon') ?? graph.dataset.startingIcon;
+    const edgeTarget = target ?? [...graph.querySelectorAll<HTMLElement>('[data-icon]')].find(
+      (icon) => icon.dataset.icon === targetId && icon.querySelector('.graph-destination'),
+    );
+    let heading = start.heading;
+    if (edgeTarget) {
+      const edgeAngle = Math.atan2(
+        Number(edgeTarget.dataset.worldX) - start.origin.x,
+        Number(edgeTarget.dataset.worldY) - start.origin.y,
+      );
+      destinationUrl.searchParams.set('dir', String(Math.round(edgeAngle * 180 / Math.PI)));
+      // On revisits, follow the edge axis with the smaller turn.
+      const revisiting = mode === 'pop' || exploredIcons.has(edgeTarget.dataset.icon ?? '');
+      const facingOpposite = Math.cos(edgeAngle - start.heading) < 0;
+      heading = revisiting && facingOpposite ? edgeAngle + Math.PI : edgeAngle;
+    }
+    const normalized = Math.atan2(Math.sin(heading), Math.cos(heading));
+    const headers = new Headers({ 'X-Archive-Travel': '1', 'X-Archive-Heading': String(normalized) });
     if (typeof approach === 'string') headers.set('X-Archive-Approach', approach);
-    const { page: nextPage, graph: nextGraph, title } = await loadArchivePage(url, {
+    const { page: nextPage, graph: nextGraph, title } = await loadArchivePage(destinationUrl.href, {
       signal: controller.signal,
       headers,
     });
-    if (!page || !graph) throw new Error('Current archive graph unavailable');
-    const currentId = graph.querySelector<HTMLElement>('.graph-position--current')?.dataset.icon;
     const nextId = nextGraph.querySelector<HTMLElement>('.graph-position--current')?.dataset.icon;
     const arrival = currentId && nextId && nextId !== currentId
       ? { player: currentId, icon: nextId, event: 'arrival' } as const : undefined;
@@ -684,7 +695,6 @@ async function travel(url: string, trail: string[], mode: 'push' | 'pop') {
     const smoothTravel = useSmoothTravel();
     const animateTravel = smoothTravel || allowCinematics();
     if (animateTravel) {
-      const start = renderedCameras.get(graph) ?? getCamera(graph);
       const destination = getCamera(nextGraph);
       await animateCamera(
         graph,
@@ -697,7 +707,8 @@ async function travel(url: string, trail: string[], mode: 'push' | 'pop') {
     }
     if (controller.signal.aborted) return;
 
-    if (mode === 'push') history.pushState({ archiveTravel: archiveRun, trail, approach }, '', url);
+    if (mode === 'push') history.pushState({ archiveTravel: archiveRun, approach }, '', destinationUrl);
+    else history.replaceState(history.state, '', destinationUrl);
     if (gateDepartureId && nextId !== gateDepartureId) {
       gateDepartureId = undefined;
     }
@@ -909,15 +920,13 @@ document.addEventListener('click', (event) => {
 
   const graph = link.closest(graphSelector);
   const currentId = graph?.querySelector<HTMLElement>('.graph-position--current')?.dataset.icon;
-  const targetId = link.closest<HTMLElement>('[data-icon]')?.dataset.icon;
-  if (!currentId || !targetId) return;
+  const target = link.closest<HTMLElement>('[data-icon]');
+  if (!currentId || !target?.dataset.icon) return;
 
   event.preventDefault();
   if (pending) return;
 
-  const trail = readTrail(history.state);
-  const nextTrail = targetId === trail.at(-1) ? trail.slice(0, -1) : [...trail, currentId];
-  void travel(link.href, nextTrail, 'push');
+  void travel(link.href, 'push', target);
 });
 
 let popSequence = 0;
@@ -931,7 +940,7 @@ window.addEventListener('popstate', async (event) => {
   }
   document.querySelector<HTMLDialogElement>('.archive-exit[open], #archive-jack-out[open]')?.close();
   if (event.state?.archiveTravel === archiveRun) {
-    void travel(location.href, readTrail(event.state), 'pop');
+    void travel(location.href, 'pop');
   } else if (event.state?.archiveTravel) {
     location.reload();
   }

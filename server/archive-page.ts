@@ -243,8 +243,8 @@ function renderPasswordForm(icon: ArchiveIcon, action: string) {
   </dialog>`;
 }
 
-function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, startingId: string | null, fromId: string | null, approachId: string | null, script: string, images: ImageUrlBuilder, playEntry: boolean, debug: boolean, portalPath?: string) {
-  const { connections, positions, nearbyIcons, distantIcons, camera } = projectArchive(archive, icon._id, startingId, fromId);
+function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, startingId: string | null, heading: number, approachId: string | null, script: string, images: ImageUrlBuilder, playEntry: boolean, debug: boolean, portalPath?: string) {
+  const { connections, positions, nearbyIcons, distantIcons, camera } = projectArchive(archive, icon._id, startingId, heading);
   const current = { icon, world: camera.origin, ...projectIcon(camera.origin, camera) };
   const iceNetwork = archive.icons.some(({ kind }) => kind === 'iceSpawner')
     ? archive.icons.map(({ _id, title, kind, watched, watchRules, iceType, difficulty }) => {
@@ -327,7 +327,7 @@ function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, starti
         <a class="archive-disconnect" href="/" aria-haspopup="dialog" aria-controls="archive-jack-out">[ Jack out ]</a>
       </div>
     </div>
-    <section class="archive-graph" aria-label="Local archive graph" tabindex="0" data-camera="${escapeHtml(JSON.stringify(camera))}"${iceNetwork ? ` data-ice-network="${escapeHtml(JSON.stringify(iceNetwork))}"` : ''}>
+    <section class="archive-graph" aria-label="Local archive graph" tabindex="0" data-camera="${escapeHtml(JSON.stringify(camera))}" data-starting-icon="${escapeHtml(startingId)}"${iceNetwork ? ` data-ice-network="${escapeHtml(JSON.stringify(iceNetwork))}"` : ''}>
       <canvas class="graph-floor" aria-hidden="true"></canvas>
       <div class="graph-world">
         <div class="graph-position graph-position--current" ${positionAttributes(current, watchedIcons.has(icon._id))}>
@@ -457,10 +457,15 @@ export function createArchiveHandler(client: SanityClient | null, script: string
       && request.headers['sec-fetch-mode'] !== 'navigate';
     const scrubIcon = !traveling && !debug && url.searchParams.has('icon');
     const scrubDebug = !debug && url.searchParams.has('debug');
-    if (!decrypt && slug && (scrubIcon || scrubDebug || url.searchParams.has('from'))) {
+    const direction = url.searchParams.get('dir');
+    const degrees = direction !== null && /^-?\d{1,3}$/.test(direction) ? Number(direction) : NaN;
+    const validDirection = Math.abs(degrees) <= 180;
+    const scrubDirection = direction !== null && ((!traveling && !debug) || !validDirection);
+    if (!decrypt && slug && (scrubIcon || scrubDebug || scrubDirection || url.searchParams.has('from'))) {
       url.searchParams.delete('from');
       if (scrubIcon) url.searchParams.delete('icon');
       if (scrubDebug) url.searchParams.delete('debug');
+      if (scrubDirection) url.searchParams.delete('dir');
       response.writeHead(302, { Location: url.pathname + url.search, 'Cache-Control': 'no-store' }).end();
       return;
     }
@@ -533,7 +538,6 @@ export function createArchiveHandler(client: SanityClient | null, script: string
           ? showMessage(404, 'This icon is not in the published archive.', title)
           : showMessage(409, 'Set a starting icon to enter this archive.', title);
       }
-      const from = request.headers['x-archive-from'];
       const approach = request.headers['x-archive-approach'];
       const images = createImageUrlBuilder(client);
       if (decrypt) {
@@ -544,15 +548,19 @@ export function createArchiveHandler(client: SanityClient | null, script: string
           ? send(204, '', 'text/plain')
           : send(200, renderDatastoreContent(icon, images));
       }
-      const fromId = typeof from === 'string' ? from : null;
-      const approachId = typeof approach === 'string' ? approach : fromId;
+      const requestedHeading = traveling ? request.headers['x-archive-heading'] : undefined;
+      const travelHeading = typeof requestedHeading === 'string' ? Number(requestedHeading) : NaN;
+      const heading = Math.abs(travelHeading) <= Math.PI
+        ? travelHeading
+        : validDirection ? degrees * Math.PI / 180 : 0;
+      const approachId = typeof approach === 'string' ? approach : null;
       const path = `/${slug}`;
       const portalArchive = icon.kind === 'portal' && icon.portalArchiveId !== entry._id
         ? [...archivesBySlug].find(([, matches]) => matches.length === 1 && matches[0]._id === icon.portalArchiveId)
         : undefined;
       const portalPath = portalArchive ? `/${portalArchive[0]}${debug ? '?debug=1' : ''}` : undefined;
       const playEntry = !selectedId && cameFromLandingPage(request);
-      return send(200, renderArchive(archive, icon, path, startingId, fromId, approachId, script, images, playEntry, debug, portalPath));
+      return send(200, renderArchive(archive, icon, path, startingId, heading, approachId, script, images, playEntry, debug, portalPath));
     } catch (error) {
       console.error('Archive page failed', error);
       return showMessage(503, 'The archives are temporarily unavailable.');

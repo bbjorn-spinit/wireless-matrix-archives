@@ -8,10 +8,7 @@ import {
   set,
   type StringInputProps,
 } from "sanity";
-import {
-  archiveSlugPattern,
-  toArchiveSlug,
-} from "../../src/archive/archive-slug.ts";
+import { toArchiveSlug, validateArchiveSlug } from "../../src/archive/archive-slug.ts";
 
 function ArchiveVisibilityCheckbox({
   value,
@@ -49,15 +46,7 @@ export const archive = defineType({
       description: "The address used to open this archive, such as /rimfrost.",
       options: { source: "title", slugify: toArchiveSlug },
       validation: (rule) =>
-        rule
-          .required()
-          .custom(
-            (slug) =>
-              !slug ||
-              (typeof slug.current === "string" &&
-                archiveSlugPattern.test(slug.current)) ||
-              "Use lowercase letters, numbers, and single hyphens.",
-          ),
+        rule.required().custom((slug) => !slug || validateArchiveSlug(slug.current ?? "")),
     }),
     defineField({
       name: "visibility",

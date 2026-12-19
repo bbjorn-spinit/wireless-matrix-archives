@@ -9,7 +9,7 @@ import { controlActions, controlArtwork } from '../src/archive/control/archive-c
 import { icePrograms } from '../src/archive/ice-combat/archive-ice-combat.ts';
 import { portalArtwork, projectPortal } from '../src/archive/portal/archive-portal.ts';
 import { surveyArtwork } from '../src/archive/survey/archive-survey.ts';
-import { archiveSlugPattern, toArchiveSlug } from '../src/archive/archive-slug.ts';
+import { toArchiveSlug, validateArchiveSlug } from '../src/archive/archive-slug.ts';
 import { connectionProperties, iconProperties, projectIcon, type GraphPoint, type ProjectedIcon } from '../src/archive/archive-camera.ts';
 import { projectArchive } from './archive-graph.ts';
 
@@ -602,7 +602,7 @@ export function createArchiveHandler(client: SanityClient | null, script: string
   return async function archives(request, response, next) {
     const url = new URL(request.url ?? '/', 'http://localhost');
     const segment = url.pathname.slice(1).replace(/\/$/, '');
-    const slug = archiveSlugPattern.test(segment) ? segment : undefined;
+    const slug = validateArchiveSlug(segment) === true ? segment : undefined;
     if (!slug && url.pathname !== '/') return next();
 
     const decrypt = request.method === 'POST' && Boolean(slug);
@@ -653,7 +653,7 @@ export function createArchiveHandler(client: SanityClient | null, script: string
       const archivesBySlug: ArchivesBySlug = new Map();
       for (const entry of entries) {
         const archiveSlugValue = entry.slug ?? toArchiveSlug(entry.title);
-        if (!archiveSlugPattern.test(archiveSlugValue)) continue;
+        if (validateArchiveSlug(archiveSlugValue) !== true) continue;
         const matches = archivesBySlug.get(archiveSlugValue) ?? [];
         matches.push(entry);
         archivesBySlug.set(archiveSlugValue, matches);

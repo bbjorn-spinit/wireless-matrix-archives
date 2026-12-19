@@ -8,8 +8,8 @@ import type { ArchiveIndexQueryResult, ArchiveNode, ArchiveQueryResult } from '.
 import { icePrograms } from '../src/archive/ice-combat/archive-ice-combat.ts';
 import { portalArtwork, projectPortal } from '../src/archive/portal/archive-portal.ts';
 import { surveyArtwork } from '../src/archive/survey/archive-survey.ts';
-import { archiveSlugPattern, toArchiveSlug } from '../src/archive-slug.ts';
-import { connectionProperties, iconProperties, projectIcon, type GraphPoint, type ProjectedIcon } from '../src/archive-camera.ts';
+import { archiveSlugPattern, toArchiveSlug } from '../src/archive/archive-slug.ts';
+import { connectionProperties, iconProperties, projectIcon, type GraphPoint, type ProjectedIcon } from '../src/archive/archive-camera.ts';
 import { projectArchive } from './archive-graph.ts';
 
 type Archive = NonNullable<ArchiveQueryResult>;

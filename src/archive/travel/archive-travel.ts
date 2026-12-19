@@ -12,7 +12,7 @@ import {
   portalDescentCamera,
   type ArchiveCamera,
   type GraphPoint,
-} from '../../archive-camera.ts';
+} from '../archive-camera.ts';
 import { createJumpRenderer, playArchiveEntry } from '../entry/archive-entry.ts';
 import { playArchiveExit } from '../exit/archive-exit.ts';
 import { portalArtwork, portalThroatFraction, watchArchivePortals } from '../portal/archive-portal.ts';

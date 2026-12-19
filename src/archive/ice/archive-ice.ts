@@ -1,5 +1,5 @@
 import { allowMotion } from '../options/archive-motion.ts';
-import { iconProperties, projectIcon, type ArchiveCamera, type GraphPoint } from '../../archive-camera.ts';
+import { iconProperties, projectIcon, type ArchiveCamera, type GraphPoint } from '../archive-camera.ts';
 
 import type { IceDifficulty } from '../ice-combat/archive-ice-combat.ts';
 

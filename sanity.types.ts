@@ -15,48 +15,6 @@
 export declare const internalGroqTypeReferenceTo: unique symbol;
 
 // Source: .sanity/typegen-schema.json
-export type SanityImageAssetReference = {
-  _ref: string;
-  _type: "reference";
-  _weak?: boolean;
-  [internalGroqTypeReferenceTo]?: "sanity.imageAsset";
-};
-
-export type Artifact = {
-  _id: string;
-  _type: "artifact";
-  _createdAt: string;
-  _updatedAt: string;
-  _rev: string;
-  title?: string;
-  node?: "relay" | "archive" | "vault";
-  body?: string;
-  image?: {
-    asset?: SanityImageAssetReference;
-    media?: unknown;
-    hotspot?: SanityImageHotspot;
-    crop?: SanityImageCrop;
-    alt?: string;
-    _type: "image";
-  };
-};
-
-export type SanityImageCrop = {
-  _type: "sanity.imageCrop";
-  top?: number;
-  bottom?: number;
-  left?: number;
-  right?: number;
-};
-
-export type SanityImageHotspot = {
-  _type: "sanity.imageHotspot";
-  x?: number;
-  y?: number;
-  height?: number;
-  width?: number;
-};
-
 export type ArchiveNodeReference = {
   _ref: string;
   _type: "reference";
@@ -81,6 +39,13 @@ export type ArchiveReference = {
   _type: "reference";
   _weak?: boolean;
   [internalGroqTypeReferenceTo]?: "archive";
+};
+
+export type SanityImageAssetReference = {
+  _ref: string;
+  _type: "reference";
+  _weak?: boolean;
+  [internalGroqTypeReferenceTo]?: "sanity.imageAsset";
 };
 
 export type ArchiveNode = {
@@ -152,6 +117,22 @@ export type ArchiveNode = {
       _key: string;
     } & ArchiveNodeReference
   >;
+};
+
+export type SanityImageCrop = {
+  _type: "sanity.imageCrop";
+  top?: number;
+  bottom?: number;
+  left?: number;
+  right?: number;
+};
+
+export type SanityImageHotspot = {
+  _type: "sanity.imageHotspot";
+  x?: number;
+  y?: number;
+  height?: number;
+  width?: number;
 };
 
 export type Slug = {
@@ -296,14 +277,13 @@ export type Geopoint = {
 };
 
 export type AllSanitySchemaTypes =
-  | SanityImageAssetReference
-  | Artifact
-  | SanityImageCrop
-  | SanityImageHotspot
   | ArchiveNodeReference
   | Archive
   | ArchiveReference
+  | SanityImageAssetReference
   | ArchiveNode
+  | SanityImageCrop
+  | SanityImageHotspot
   | Slug
   | SanityReleaseMetadata
   | SystemRelease

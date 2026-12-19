@@ -1,5 +1,5 @@
 import type { ArchiveQueryResult } from '../sanity.types.ts';
-import { projectIcon, type ArchiveCamera, type GraphPoint } from '../src/archive-camera.ts';
+import { projectIcon, type ArchiveCamera, type GraphPoint } from '../src/archive/archive-camera.ts';
 
 type Archive = NonNullable<ArchiveQueryResult>;
 

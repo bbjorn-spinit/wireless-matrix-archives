@@ -1,6 +1,7 @@
 import { defineConfig, getPublishedId } from 'sanity';
 import { structureTool } from 'sanity/structure';
-import { archive, archiveNode, artifact } from './sanity/schema.ts';
+import { archive } from './sanity/schema/archive.ts';
+import { archiveNode } from './sanity/schema/archive-node.ts';
 import { archiveIconTemplates, archiveStructure } from './sanity/structure.ts';
 
 const projectId = process.env.SANITY_STUDIO_PROJECT_ID;
@@ -31,9 +32,9 @@ export default defineConfig({
     },
   },
   schema: {
-    types: [archive, archiveNode, artifact],
+    types: [archive, archiveNode],
     templates: (templates) => [
-      ...templates.filter(({ id }) => id !== 'artifact' && id !== 'archiveNode'),
+      ...templates.filter(({ id }) => id !== 'archiveNode'),
       ...archiveIconTemplates,
     ],
   },

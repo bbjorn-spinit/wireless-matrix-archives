@@ -1,11 +1,12 @@
 import { getPublishedId } from 'sanity';
 import type { StructureResolver } from 'sanity/structure';
 
-import { iconTypes } from './schema.ts';
+import { iconTypes } from './schema/archive-node.ts';
 
-export const archiveIconTemplates = iconTypes.map(({ title, value }) => ({
+export const archiveIconTemplates = iconTypes.map(({ title, value, icon }) => ({
   id: `${value}-in-archive`,
   title,
+  icon,
   schemaType: 'archiveNode',
   parameters: [{ name: 'archiveId', type: 'string' }],
   value: ({ archiveId }: { archiveId: string }) => ({

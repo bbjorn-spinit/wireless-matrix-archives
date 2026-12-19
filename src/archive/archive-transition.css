@@ -1,0 +1,61 @@
+.archive-entry,
+.archive-exit {
+  position: fixed;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: clip;
+  background: #090616;
+  color: var(--blue);
+  transition: opacity 650ms ease-in-out;
+}
+
+.archive-entry::backdrop,
+.archive-exit::backdrop { background: transparent; }
+
+@keyframes archive-boot-line {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.archive-entry-jump,
+.archive-entry-jump canvas,
+.archive-entry-glow {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.archive-entry-jump {
+  --jump-center-y: 50%;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% var(--jump-center-y), #38235d, #160e2c 44%, #090616 78%);
+  transition: opacity 540ms ease-in-out;
+}
+
+.archive-entry-glow {
+  background: radial-gradient(ellipse at 50% var(--jump-center-y), #c0fbffbb, #aa82ff55 27%, transparent 64%);
+  opacity: 0;
+  scale: 0.14;
+  transform-origin: 50% var(--jump-center-y);
+  pointer-events: none;
+}
+
+.archive-entry button,
+.archive-exit button,
+.graph-portal-skip {
+  position: absolute;
+  inset: auto max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) auto;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid currentColor;
+  background: var(--surface);
+  color: var(--blue);
+  font: inherit;
+  cursor: pointer;
+}

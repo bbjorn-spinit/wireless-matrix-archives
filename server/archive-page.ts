@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import type { IncomingMessage } from 'node:http';
 import { toHTML, type PortableTextTypeComponent } from '@portabletext/to-html';
 import type { SanityClient } from '@sanity/client';
@@ -6,9 +5,9 @@ import { createImageUrlBuilder } from '@sanity/image-url';
 import { defineQuery } from 'groq';
 import type { Connect } from 'vite';
 import type { ArchiveIndexQueryResult, ArchiveNode, ArchiveQueryResult } from '../sanity.types.ts';
-import { icePrograms } from '../src/archive-ice-combat.ts';
-import { portalArtwork, projectPortal } from '../src/archive-portal.ts';
-import { surveyArtwork } from '../src/archive-survey.ts';
+import { icePrograms } from '../src/archive/ice-combat/archive-ice-combat.ts';
+import { portalArtwork, projectPortal } from '../src/archive/portal/archive-portal.ts';
+import { surveyArtwork } from '../src/archive/survey/archive-survey.ts';
 import { archiveSlugPattern, toArchiveSlug } from '../src/archive-slug.ts';
 import { connectionProperties, iconProperties, projectIcon, type GraphPoint, type ProjectedIcon } from '../src/archive-camera.ts';
 import { projectArchive } from './archive-graph.ts';
@@ -43,8 +42,7 @@ const archiveQuery = defineQuery(`*[_type == "archive" && _id == $id][0] {
   }
 }`);
 
-const stylesUrl = new URL('../src/styles.css', import.meta.url);
-const stylesPath = '/archives.css';
+export const stylesPath = '/archives.css';
 const entities: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
 function escapeHtml(value: string | null) {
@@ -499,12 +497,12 @@ async function readGamePassword(request: IncomingMessage) {
   return password && password.length <= 128 ? password : null;
 }
 
-export function createArchiveHandler(client: SanityClient | null, script: string, { allowDebug = false, optionsScript = '/src/archive-options.ts' } = {}): Connect.NextHandleFunction {
+export function createArchiveHandler(client: SanityClient | null, script: string, { allowDebug = false, optionsScript }: { allowDebug?: boolean; optionsScript: string }): Connect.NextHandleFunction {
   return async function archives(request, response, next) {
     const url = new URL(request.url ?? '/', 'http://localhost');
     const segment = url.pathname.slice(1).replace(/\/$/, '');
     const slug = archiveSlugPattern.test(segment) ? segment : undefined;
-    if (!slug && url.pathname !== '/' && url.pathname !== stylesPath) return next();
+    if (!slug && url.pathname !== '/') return next();
 
     const decrypt = request.method === 'POST' && Boolean(slug);
     if (request.method !== 'GET' && request.method !== 'HEAD' && !decrypt) {
@@ -546,9 +544,6 @@ export function createArchiveHandler(client: SanityClient | null, script: string
     }
 
     try {
-      if (url.pathname === stylesPath) {
-        return send(200, await readFile(stylesUrl, 'utf8'), 'text/css');
-      }
       if (!client) return showMessage(503, 'The Sanity connection is missing.');
       const password = decrypt ? await readGamePassword(request) : null;
       if (decrypt && !password) return send(400, 'Enter an access code.', 'text/plain');

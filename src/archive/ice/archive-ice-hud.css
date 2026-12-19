@@ -1,0 +1,89 @@
+.graph-ice-hud {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+}
+
+.graph-ice-status {
+  position: absolute;
+  inset: 1rem auto auto 50%;
+  translate: -50% 0;
+}
+
+.graph-ice-readouts {
+  position: absolute;
+  inset: 1rem 1rem auto auto;
+  inline-size: max-content;
+  max-inline-size: min(28rem, calc(50% - 7rem));
+  border: 1px solid var(--purple);
+  background: var(--surface);
+  color: var(--purple);
+  font-size: 0.85rem;
+}
+
+@container (inline-size < 52rem) {
+  .graph-ice-readouts {
+    inset: auto max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) auto;
+    max-inline-size: min(28rem, calc(100% - 2rem));
+  }
+}
+
+.graph-ice-readouts > p {
+  padding: 0.4rem 0.65rem;
+  border-block-end: 1px solid #a68aff40;
+  font-weight: 700;
+}
+
+.graph-ice-tallies {
+  max-block-size: min(33svh, 12rem);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  pointer-events: auto;
+  cursor: default;
+}
+
+.graph-ice-tallies li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.35rem 0.65rem;
+}
+
+.graph-ice-tallies li + li { border-block-start: 1px solid #a68aff40; }
+.graph-ice-tallies li > :first-child { overflow-wrap: anywhere; }
+.graph-ice-tallies li > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.graph-ice-tallies [data-ice-status="pursuing"] { color: #ff8eac; }
+.graph-ice-tallies [data-ice-status="contained"] { color: var(--muted); }
+
+.graph-ice-status:not(:empty) {
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--purple);
+  background: var(--surface);
+  color: var(--purple);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.graph-ice-status.graph-ice-status--pursuit {
+  border-color: var(--ice-alert);
+  background: #210c21;
+  color: #ff8eac;
+}
+
+.graph-ice-status--alerted {
+  animation: ice-status-alert 800ms ease-in-out 2;
+}
+
+@keyframes ice-status-alert {
+  50% {
+    background: #45142c;
+    box-shadow: 0 0 0.85rem #ff477a88;
+    color: #ffd3df;
+  }
+}

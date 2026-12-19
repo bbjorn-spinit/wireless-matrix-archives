@@ -1,5 +1,5 @@
-import './archive-options.ts';
-import { allowCinematics, allowMotion, useSmoothTravel } from './archive-motion.ts';
+import '../options/archive-options.ts';
+import { allowCinematics, allowMotion, useSmoothTravel } from '../options/archive-motion.ts';
 import {
   drawArchiveGrid,
   datastoreDiveCamera,
@@ -12,13 +12,13 @@ import {
   portalDescentCamera,
   type ArchiveCamera,
   type GraphPoint,
-} from './archive-camera.ts';
-import { createJumpRenderer, playArchiveEntry } from './archive-entry.ts';
-import { playArchiveExit } from './archive-exit.ts';
-import { portalArtwork, portalThroatFraction, watchArchivePortals } from './archive-portal.ts';
-import { fightWhiteIce } from './archive-ice-combat.ts';
-import { bindSurveyPanAndZoom, readSurveyNetwork, scanSurvey, surveyArtwork, surveyEdges, type SurveyIcon } from './archive-survey.ts';
-import { activeWatchRules, advanceIce, animateIceDetection, drawIce, readButtonEyePosition, readIceNetwork, readWatchEyeColors, restoreWatchEyeColors, showIceIntent, spawnIce, type IceNetwork, type IceUnit } from './archive-ice.ts';
+} from '../../archive-camera.ts';
+import { createJumpRenderer, playArchiveEntry } from '../entry/archive-entry.ts';
+import { playArchiveExit } from '../exit/archive-exit.ts';
+import { portalArtwork, portalThroatFraction, watchArchivePortals } from '../portal/archive-portal.ts';
+import { fightWhiteIce } from '../ice-combat/archive-ice-combat.ts';
+import { bindSurveyPanAndZoom, readSurveyNetwork, scanSurvey, surveyArtwork, surveyEdges, type SurveyIcon } from '../survey/archive-survey.ts';
+import { activeWatchRules, advanceIce, animateIceDetection, drawIce, readButtonEyePosition, readIceNetwork, readWatchEyeColors, restoreWatchEyeColors, showIceIntent, spawnIce, type IceNetwork, type IceUnit } from '../ice/archive-ice.ts';
 
 const travelDuration = 520;
 const smoothTravelDuration = 820;

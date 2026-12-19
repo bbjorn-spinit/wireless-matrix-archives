@@ -1,0 +1,67 @@
+.ice-combat {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.ice-combat-integrity {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.ice-integrity {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  color: var(--blue);
+}
+
+.ice-integrity[data-integrity="ice"] { color: var(--pink); }
+
+.ice-integrity meter {
+  appearance: none;
+  grid-column: 1 / -1;
+  inline-size: 100%;
+  block-size: 0.5rem;
+  border: 1px solid currentColor;
+  background: var(--surface);
+  color: inherit;
+}
+
+.ice-integrity meter::-webkit-meter-bar {
+  block-size: 100%;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+}
+
+.ice-integrity meter::-webkit-meter-optimum-value { background: currentColor; }
+.ice-integrity meter::-moz-meter-bar { background: currentColor; }
+.ice-combat-feedback:empty { position: absolute; }
+
+.ice-combat-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.ice-combat-choices[hidden] { display: none; }
+
+.ice-combat button {
+  min-block-size: 2.75rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--blue);
+  background: var(--surface);
+  color: var(--blue);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ice-combat button:hover { background: #181332; }
+
+.ice-combat .ice-combat-finish {
+  border-color: var(--pink);
+  color: var(--pink);
+}

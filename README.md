@@ -31,3 +31,7 @@ Published icon information and game passwords in the public dataset can also be 
 ## TypeScript
 
 Run `npm run typecheck` to check the application and Studio. The build runs this check first. Run `npm run typegen` after changing the Sanity schema or GROQ queries to regenerate `sanity.types.ts`.
+
+## Frontend styles
+
+[The CSS entry point](src/styles.css) lists the stylesheets in cascade order. Shared colors, typography, and defaults live in [base.css](src/base.css). Feature styles sit beside their TypeScript under `src/archive/`. The server-rendered landing page and shared dialogs have their styles beside the templates in `server/`. Vite combines the files into one stylesheet for production.

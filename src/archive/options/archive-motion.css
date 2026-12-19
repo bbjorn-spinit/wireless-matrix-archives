@@ -1,0 +1,6 @@
+:root[data-archive-motion="off"] *,
+:root[data-archive-motion="off"] *::before,
+:root[data-archive-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+}

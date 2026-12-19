@@ -1,4 +1,4 @@
-import { fitOverheadCamera, panOverheadCamera, type ArchiveCamera, type GraphPoint } from './archive-camera.ts';
+import { fitOverheadCamera, panOverheadCamera, type ArchiveCamera, type GraphPoint } from '../../archive-camera.ts';
 
 export const surveyArtwork = `<svg class="graph-survey-art" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
   <path d="M4 10 14 5 26 10 36 5V30L26 35 14 30 4 35Z"/>

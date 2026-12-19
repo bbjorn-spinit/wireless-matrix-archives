@@ -1,4 +1,4 @@
-import { allowCinematics, useSmoothTravel } from './archive-motion.ts';
+import { allowCinematics, useSmoothTravel } from '../options/archive-motion.ts';
 const bootDuration = 12200;
 const progressStart = 800;
 const progressEnd = 10700;

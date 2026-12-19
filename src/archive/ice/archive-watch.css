@@ -1,0 +1,173 @@
+@property --watch-eye-color {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fff;
+}
+
+[data-ice-watched] .graph-label {
+  --watch-eye-color: var(--graph-position-color);
+  --watch-eye-size: 1.8rem;
+  --watch-eye-gap: 0.55rem;
+  --watch-pupil-size: 0.52rem;
+  --watch-pupil-clearance: 0.18rem;
+  --watch-pupil-baseline: calc(100% - var(--watch-pupil-clearance));
+  --watch-stem-baseline: calc(var(--watch-pupil-baseline) - var(--watch-pupil-size) / 2 - 0.39rem);
+}
+
+.graph-watch-eye {
+  position: absolute;
+  inset: auto auto calc(100% + var(--watch-eye-gap)) 50%;
+  translate: -50% 0;
+  inline-size: var(--watch-eye-size);
+  block-size: var(--watch-eye-size);
+  pointer-events: none;
+}
+
+:is([data-ice-watch-arrival], [data-ice-watch-alert]) .graph-watch-eye::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: 0.12rem solid var(--watch-eye-color);
+  border-radius: 65% 0;
+  rotate: 45deg;
+  background: var(--surface);
+}
+
+[data-ice-watched][data-ice-watch-alert] .graph-label {
+  --watch-eye-color: var(--ice-alert);
+}
+
+[data-ice-watched][data-ice-watch-alert] .graph-watch-eye::before { opacity: 0; }
+
+:is([data-ice-watch-arrival], [data-ice-watch-alert]) .graph-watch-eye::after {
+  content: "";
+  position: absolute;
+  inset: auto auto calc((var(--watch-eye-size) - var(--watch-pupil-size)) / 2 - var(--watch-pupil-clearance)) 50%;
+  z-index: 1;
+  translate: -50% 0;
+  inline-size: var(--watch-eye-size);
+  block-size: 3.2rem;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      circle closest-side,
+      var(--watch-eye-color) calc(100% - 0.015rem),
+      transparent 100%
+    ) 50% calc(var(--watch-pupil-baseline) + 0.08rem) / var(--watch-pupil-size) var(--watch-pupil-size) no-repeat,
+    linear-gradient(
+      90deg,
+      transparent calc(50% - 0.24rem),
+      var(--watch-eye-color) calc(50% - 0.24rem) calc(50% + 0.24rem),
+      transparent calc(50% + 0.24rem)
+    ) 50% var(--watch-stem-baseline) / var(--watch-pupil-size) 0 no-repeat;
+}
+
+[data-ice-watched][data-ice-watch-alert] .graph-watch-eye::after {
+  background-position: 50% var(--watch-pupil-baseline), 50% var(--watch-stem-baseline);
+  background-size: var(--watch-pupil-size) var(--watch-pupil-size), var(--watch-pupil-size) 1.9rem;
+}
+
+[data-ice-watched] .graph-label { transition: --watch-eye-color 360ms ease-in-out; }
+
+@starting-style {
+  [data-ice-watched] .graph-label,
+  [data-ice-watched][data-ice-watch-alert] .graph-label {
+    --watch-eye-color: var(--watch-eye-from, var(--graph-position-color));
+  }
+}
+
+[data-ice-watch-alert] { --ice-eye-alert-duration: 4050ms; }
+
+[data-ice-watch-arrival]:not([data-ice-watch-alert]) .graph-watch-eye::after {
+  animation: ice-eye-scan 4s ease-in-out infinite;
+}
+
+[data-ice-watched][data-ice-watch-alert] .graph-watch-eye::before {
+  animation: ice-eye-alert var(--ice-eye-alert-duration) ease-out both;
+}
+
+[data-ice-watch-alert] .graph-watch-eye::after {
+  animation: ice-eye-exclamation var(--ice-eye-alert-duration) ease-out both;
+}
+
+@keyframes ice-eye-alert {
+  0%, 18% { opacity: 1; scale: 1; }
+  42%, 66%, 91% {
+    opacity: 1;
+    scale: 1.1;
+  }
+  30%, 54%, 78% {
+    opacity: 1;
+    scale: 1.135;
+  }
+  95%, 100% { opacity: 0; scale: 0.35; }
+}
+
+@keyframes ice-eye-exclamation {
+  0%, 6% {
+    background-position: 50% calc(var(--watch-pupil-baseline) + 0.14rem), 50% var(--watch-stem-baseline);
+    background-size: var(--watch-pupil-size) var(--watch-pupil-size), var(--watch-pupil-size) 0;
+  }
+  12%, 91% {
+    background-position: 50% var(--watch-pupil-baseline), 50% var(--watch-stem-baseline);
+    background-size: var(--watch-pupil-size) var(--watch-pupil-size), var(--watch-pupil-size) 0;
+  }
+  100% {
+    background-position: 50% var(--watch-pupil-baseline), 50% var(--watch-stem-baseline);
+    background-size: var(--watch-pupil-size) var(--watch-pupil-size), var(--watch-pupil-size) 1.9rem;
+  }
+}
+
+@keyframes ice-eye-scan {
+  0%, 100% {
+    background-position: 50% calc(var(--watch-pupil-baseline) + 0.08rem), 50% var(--watch-stem-baseline);
+  }
+  28%, 42% {
+    background-position: calc(50% - 0.14rem) calc(var(--watch-pupil-baseline) + 0.05rem), 50% var(--watch-stem-baseline);
+  }
+  67%, 79% {
+    background-position: calc(50% + 0.14rem) calc(var(--watch-pupil-baseline) + 0.05rem), 50% var(--watch-stem-baseline);
+  }
+}
+
+.graph-watched-distant { background: transparent; padding: 0; }
+
+[data-ice-watch-interaction] .graph-enter-action:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+}
+
+[data-ice-watch-interaction] .graph-enter-action-text { translate: 0 0.1em; }
+
+.graph-action-eye { display: none; }
+
+[data-ice-watch-interaction] .graph-action-eye {
+  display: block;
+  position: relative;
+  flex: none;
+  inline-size: 0.72em;
+  block-size: 0.72em;
+}
+
+:is(.graph-action-eye, .survey-watch-eye)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--watch-eye-color);
+  border-radius: 65% 0;
+  background: radial-gradient(circle closest-side, var(--watch-eye-color) 85%, transparent)
+    center / 0.24em 0.24em no-repeat;
+  rotate: 45deg;
+}
+
+[data-ice-watch-interaction] .graph-action-eye::before {
+  animation: ice-button-eye-scan 4s ease-in-out infinite;
+}
+
+@keyframes ice-button-eye-scan {
+  0%, 100% { background-position: center; }
+  28%, 42% { background-position: calc(50% - 0.07em) calc(50% + 0.07em); }
+  67%, 79% { background-position: calc(50% + 0.07em) calc(50% - 0.07em); }
+}

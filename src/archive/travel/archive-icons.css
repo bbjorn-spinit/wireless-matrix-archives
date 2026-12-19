@@ -1,0 +1,214 @@
+.graph-symbol {
+  display: block;
+  inline-size: var(--symbol-width, 2.8rem);
+  block-size: var(--symbol-height, 2.8rem);
+  border: 0.125rem solid currentColor;
+  background: var(--surface);
+  box-shadow: 0 0 0.65rem #59baff70;
+}
+
+.graph-symbol--junction { border-radius: 50%; }
+
+.graph-symbol--iceSpawner {
+  --symbol-width: 2rem;
+  --symbol-height: 2rem;
+  rotate: 45deg;
+  border-style: double;
+  border-width: 0.3rem;
+}
+
+.graph-symbol--gate {
+  position: relative;
+  --symbol-width: 2.55rem;
+  --symbol-height: 2.8rem;
+  --symbol-hover-shadow: none;
+  --shackle-stroke: 0.21rem;
+  border: 0;
+  background: transparent;
+  filter: drop-shadow(0 0 0.3rem currentColor);
+}
+
+.graph-symbol--gate::before,
+.graph-symbol--gate::after {
+  content: "";
+  position: absolute;
+  border: 0.125rem solid currentColor;
+}
+
+.graph-symbol--gate::before {
+  inset: 3% 16% 49%;
+  box-sizing: border-box;
+  border-width: var(--shackle-stroke);
+  border-block-end: 0;
+  border-radius: 50% 50% 0 0;
+}
+
+.graph-symbol--gate::after {
+  inset: 46% 0 0;
+  border-radius: 0.2rem;
+  background: var(--surface);
+}
+
+.graph-symbol--gate.graph-symbol--unlocked::before {
+  inset-block: 0 45%;
+  translate: calc(100% - var(--shackle-stroke)) -10%;
+}
+
+.graph-symbol--datastore {
+  position: relative;
+  --symbol-width: 3.2rem;
+  --symbol-height: 3.1rem;
+  border-radius: 50% / 25%;
+  background: #14143b;
+}
+
+.graph-symbol--datastore::before {
+  content: "";
+  position: absolute;
+  inset: -0.125rem -0.125rem auto;
+  block-size: 40%;
+  border: 0.125rem solid currentColor;
+  border-radius: 50%;
+  background: #262153;
+}
+
+.graph-lock {
+  position: absolute;
+  inset: auto -0.5rem 0.45rem auto;
+  inline-size: 0.95rem;
+  block-size: 0.75rem;
+  border: 0.125rem solid currentColor;
+  border-radius: 0.125rem;
+  background: var(--surface);
+}
+
+.graph-lock::before {
+  content: "";
+  position: absolute;
+  inset: auto 0.08rem 100%;
+  block-size: 0.5rem;
+  border: 0.125rem solid currentColor;
+  border-block-end: 0;
+  border-radius: 0.5rem 0.5rem 0 0;
+}
+
+.graph-current .graph-symbol {
+  color: var(--pink);
+  box-shadow: 0 0 0.9rem #ff6adf95, inset 0 0 0.45rem #ff6adf65;
+}
+
+.graph-destination:not([aria-disabled]):hover .graph-symbol,
+.graph-destination:focus-visible .graph-symbol {
+  color: #c3f6ff;
+  box-shadow: var(--symbol-hover-shadow, 0 0 1rem #6ae4ffbc);
+}
+
+.graph-destination[aria-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.graph-position--distant .graph-pad {
+  inline-size: 1.35rem;
+  block-size: 0.45rem;
+  border-color: #a68aff96;
+  box-shadow: 0 0 0.55rem #a68aff69;
+}
+
+.graph-distant { --marker-drop: 0rem; }
+
+.graph-distant .graph-symbol:not(.graph-symbol--portal) {
+  inline-size: 1.6rem;
+  block-size: 1.6rem;
+  box-shadow: 0 0 0.55rem #a68aff96;
+}
+
+.graph-icon .graph-symbol--gate {
+  box-shadow: none;
+}
+
+.graph-label {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + var(--marker-drop));
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  inline-size: max-content;
+  max-inline-size: min(15rem, 28cqw);
+  padding: 0.04rem 0.14rem;
+  background: var(--surface);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.graph-current .graph-label {
+  color: var(--pink);
+  font-weight: 500;
+  text-shadow: 0 0 0.7rem #ff6adf65;
+}
+
+.graph-destination .graph-label { text-shadow: 0 0 0.65rem #478bff8a; }
+
+.graph-destination[href]:is(:hover, :focus-visible) .graph-label,
+.graph-icon:has(.graph-destination[href]:is(:hover, :focus-visible)) .graph-destination.graph-label-text {
+  color: #c3f6ff;
+  text-shadow: 0 0 0.22rem var(--blue), 0 0 0.65rem var(--blue);
+}
+
+.graph-icon-heading { position: absolute; inset: 0; }
+
+.graph-enter {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.graph-enter .graph-label {
+  gap: 0.65rem;
+  padding: 0;
+  background: transparent;
+}
+
+.graph-gate-label {
+  gap: 0.65rem;
+  padding: 0;
+  background: transparent;
+}
+
+.graph-gate-label a { text-decoration: none; }
+
+.graph-gate-label .graph-gate-lock {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.graph-label-text {
+  padding: 0.04rem 0.14rem;
+  border-radius: 0.1rem;
+  background: var(--surface);
+}
+
+.graph-enter-action {
+  padding: 0.18rem 0.42rem;
+  border: 1px solid currentColor;
+  background: var(--surface);
+  font-size: 0.75rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.graph-enter:not(:disabled):hover .graph-enter-action { color: #ffe2fa; }
+.graph-decrypt:disabled { cursor: inherit; }

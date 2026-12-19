@@ -1,7 +1,7 @@
-import { allowMotion } from './archive-motion.ts';
-import { iconProperties, projectIcon, type ArchiveCamera, type GraphPoint } from './archive-camera.ts';
+import { allowMotion } from '../options/archive-motion.ts';
+import { iconProperties, projectIcon, type ArchiveCamera, type GraphPoint } from '../../archive-camera.ts';
 
-import type { IceDifficulty } from './archive-ice-combat.ts';
+import type { IceDifficulty } from '../ice-combat/archive-ice-combat.ts';
 
 type WatchedIcon = { id: string; arrival: number; interaction: number };
 type IceNode = {

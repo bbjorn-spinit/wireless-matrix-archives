@@ -1,5 +1,5 @@
-import { allowMotion } from './archive-motion.ts';
-import { groundViewPitch, projectIcon, type ArchiveCamera } from './archive-camera.ts';
+import { allowMotion } from '../options/archive-motion.ts';
+import { groundViewPitch, projectIcon, type ArchiveCamera } from '../../archive-camera.ts';
 
 const particleCount = 12;
 const turn = Math.PI * 2;

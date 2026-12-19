@@ -1,0 +1,143 @@
+.dungeon-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.archive-page--immersive {
+  display: grid;
+  grid-template-rows: auto minmax(14rem, 1fr);
+  width: 100%;
+  min-block-size: 100svh;
+  min-block-size: 100dvh;
+}
+
+.archive-page--immersive .dungeon-heading {
+  padding: 0.65rem clamp(1rem, 3vw, 2rem);
+  background: #100a22;
+}
+
+.archive-page--immersive .dungeon-heading h1 {
+  font-size: clamp(1rem, 2.4vw, 1.35rem);
+}
+
+.archive-graph {
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+  overflow: clip;
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  min-block-size: 0;
+  border-block-start: 1px solid #a68aff40;
+  background:
+    radial-gradient(ellipse at 50% 42%, #7135ad5c, transparent 46%),
+    linear-gradient(#090616 11%, #160e2c 44%, #0b0719 67%);
+}
+
+.archive-graph[data-dragging],
+.archive-graph[data-dragging] .graph-icon,
+.archive-graph[data-dragging] .graph-enter { cursor: grabbing; }
+
+.graph-floor, .graph-world {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.graph-floor { pointer-events: none; }
+
+.graph-position, .graph-connection {
+  position: absolute;
+  display: var(--in-view, block);
+  left: var(--x, 50%);
+  top: var(--y, 50%);
+}
+
+.graph-position {
+  --icon-size: 3.65rem;
+  --pad-height: 0.65rem;
+  --graph-position-color: var(--blue);
+  z-index: 1;
+  color: var(--graph-position-color);
+}
+
+.graph-position--current {
+  --graph-position-color: var(--pink);
+  z-index: 2;
+}
+.graph-position--distant { --graph-position-color: var(--purple); }
+
+.graph-position--explored {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.graph-position--explored .graph-label { color: var(--muted); }
+
+.graph-pad {
+  position: absolute;
+  inset: 0 auto auto 0;
+  inline-size: 2rem;
+  block-size: var(--pad-height);
+  translate: -50% -50%;
+  scale: var(--icon-scale);
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 14%, var(--surface));
+  box-shadow: 0 0 0.9rem currentColor;
+  pointer-events: none;
+}
+
+.graph-icon {
+  /* Move the marker halfway between the label and the top of the pad. */
+  --marker-drop: max(0rem, calc(var(--icon-lift) / var(--icon-scale) / 2 - (var(--icon-size) + var(--pad-height)) / 4));
+  position: absolute;
+  inset: calc(-1 * var(--icon-lift) + var(--marker-drop) * var(--icon-scale)) auto auto 0;
+  display: grid;
+  place-items: center;
+  inline-size: var(--icon-size);
+  block-size: var(--icon-size);
+  translate: -50% -50%;
+  scale: var(--icon-scale);
+  text-decoration: none;
+}
+
+.graph-connection {
+  z-index: 0;
+  inline-size: hypot(var(--dx), var(--dy));
+  block-size: 0.125rem;
+  transform-origin: left center;
+  transform: translateY(-50%) rotate(atan2(var(--dy), var(--dx)));
+  background: linear-gradient(90deg, #737cff, var(--blue));
+  filter: drop-shadow(0 0 0.25rem #5787ff) drop-shadow(0 0 0.65rem #6947ff);
+  pointer-events: none;
+}
+
+.graph-connection--secondary {
+  background: linear-gradient(90deg, #7784ecaa, #a68aff60);
+  opacity: 0.72;
+  filter: drop-shadow(0 0 0.3rem #8270ff80);
+}
+
+.graph-empty {
+  position: absolute;
+  inset: auto 0 0.5rem;
+  text-align: center;
+}
+
+.graph-action-status:not(:empty) {
+  position: absolute;
+  z-index: 4;
+  inset: auto auto 1rem 1rem;
+  max-inline-size: calc(100% - 2rem);
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--blue);
+  background: var(--surface);
+  color: var(--blue);
+  pointer-events: none;
+}

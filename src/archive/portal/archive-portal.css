@@ -1,0 +1,95 @@
+[data-portal] .graph-pad { visibility: hidden; }
+
+.graph-symbol--portal {
+  --symbol-width: 6.25rem;
+  --symbol-height: calc(var(--symbol-width) * 0.5625);
+  --symbol-hover-shadow: none;
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% calc(var(--icon-lift) / var(--icon-scale) - var(--marker-drop) - 50%);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.archive-graph[data-descending] {
+  --portal-descent: 0;
+  --portal-jump: 0;
+  cursor: progress;
+}
+
+[data-descending] .graph-current .graph-symbol--portal {
+  scale: calc(1 + 6 * var(--portal-descent) * var(--portal-descent));
+}
+
+[data-descending] .graph-current .graph-label {
+  opacity: calc(1 - var(--portal-descent));
+}
+
+.graph-portal-jump {
+  display: none;
+  z-index: 6;
+  pointer-events: none;
+  transition: none;
+}
+
+[data-descending] .graph-portal-jump:not([hidden]) {
+  display: block;
+  opacity: clamp(0, calc(var(--portal-jump) / 0.35), 1);
+}
+
+.graph-portal-skip {
+  z-index: 7;
+}
+
+.graph-portal-jump--arrival {
+  --portal-jump: 1;
+  display: block;
+  opacity: 1;
+}
+
+.graph-portal-jump .archive-entry-glow {
+  opacity: calc(var(--portal-jump) * 0.6);
+  scale: calc(0.14 + 1.86 * var(--portal-jump));
+}
+
+.graph-portal-art {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.graph-portal-well {
+  stroke: none;
+}
+
+.graph-portal-flow {
+  filter: drop-shadow(0 0 0.15rem currentColor);
+}
+
+.graph-portal-strands {
+  stroke-width: 1.35;
+}
+
+.graph-portal-light stop:last-child {
+  stop-color: color-mix(in srgb, currentColor 82%, white);
+}
+
+.graph-portal-rim {
+  stroke-width: 1;
+  opacity: 0.65;
+  filter: drop-shadow(0 0 0.12rem currentColor);
+}
+
+.graph-portal-debris {
+  fill: currentColor;
+  stroke: none;
+}
+
+.graph-current .graph-symbol--portal,
+.graph-distant .graph-symbol--portal { box-shadow: none; }

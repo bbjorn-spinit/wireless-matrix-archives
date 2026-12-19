@@ -1,0 +1,139 @@
+.datastore-window {
+  inset: clamp(4rem, 14svh, 9rem) 0 auto;
+  inline-size: min(36rem, calc(100% - 2rem));
+  max-block-size: 64svh;
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid var(--blue);
+  background: #100b22;
+  color: #e9e9ff;
+  box-shadow: 0 0 2rem #4d94ff55;
+}
+
+.datastore-window::backdrop { background: #08061285; }
+
+.datastore-titlebar {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid #6ae4ff61;
+  background: #181332;
+  color: var(--blue);
+}
+
+.datastore-titlebar h2 { font-size: 0.95rem; overflow-wrap: anywhere; }
+
+.datastore-close {
+  flex: none;
+  min-inline-size: 2rem;
+  min-block-size: 2rem;
+  border: 1px solid #ff6adf90;
+  background: transparent;
+  color: var(--pink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.datastore-close:hover { background: #ff6adf22; }
+
+.icon-decrypt,
+.gate-lock-confirmation {
+  display: grid;
+  gap: 0.65rem;
+  padding: 1rem;
+}
+
+.decrypt-password-row,
+.gate-lock-actions {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.gate-lock-actions { justify-content: flex-end; }
+
+.decrypt-password-row input,
+.decrypt-password-row button,
+.gate-lock-confirmation input,
+.gate-lock-actions button {
+  border: 1px solid var(--blue);
+  padding: 0.5rem 0.65rem;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+#gate-code-hint { font-size: 0.875rem; }
+
+.decrypt-password-row input {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.decrypt-password-row button,
+.gate-lock-actions button {
+  color: var(--blue);
+  cursor: pointer;
+}
+
+.gate-lock-actions button[value="lock"] {
+  color: var(--pink);
+  border-color: currentColor;
+}
+
+.decrypt-password-row button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.icon-decrypt-status:empty { display: none; }
+
+.icon-information {
+  padding: 1rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.icon-information > * {
+  margin: 0;
+}
+
+.icon-information > * + * {
+  margin-block-start: 1em;
+}
+
+.icon-information h3,
+.icon-information h4 {
+  color: var(--blue);
+  line-height: 1.35;
+}
+
+.icon-information :is(ul, ol) {
+  padding-inline-start: 1.6em;
+}
+
+.icon-information blockquote {
+  padding-inline-start: 0.75em;
+  border-inline-start: 0.125rem solid var(--purple);
+  color: var(--muted);
+}
+
+.icon-information a { color: var(--blue); }
+.icon-information img {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+.icon-information figcaption {
+  margin-block-start: 0.4em;
+  color: var(--muted);
+  font-size: 0.875em;
+}
+
+.icon-information-plain { white-space: pre-wrap; }

@@ -1,0 +1,89 @@
+.archive-page--terminal {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-inline-size: 72ch;
+  min-block-size: 100svh;
+  min-block-size: 100dvh;
+  padding-block: clamp(2rem, 8vw, 5rem);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.archive-page--terminal h1 {
+  margin-block-end: 0.75rem;
+  color: var(--blue);
+  font-size: 1.15em;
+  text-transform: uppercase;
+}
+
+.archive-terminal-section {
+  margin-block-start: 1.75rem;
+  padding-block-start: 0.85rem;
+  border-block-start: 1px dashed #a68aff66;
+}
+
+.archive-terminal-section h2,
+.archive-lookup label {
+  margin-block-end: 0.4rem;
+  color: var(--purple);
+  font-size: inherit;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.archive-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  color: var(--blue);
+}
+
+.archive-list a {
+  display: inline-block;
+  padding-block: 0.28rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.archive-list a:hover,
+.archive-list a:focus-visible { color: var(--pink); }
+.archive-lookup label { display: block; }
+
+.archive-lookup-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65rem;
+  margin-block-start: 0.5rem;
+}
+
+.archive-lookup-prompt { color: var(--pink); }
+
+.archive-lookup-row input,
+.archive-lookup-row button {
+  min-block-size: 2.5rem;
+  padding: 0.3rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.archive-lookup-row input {
+  flex: 1;
+  min-inline-size: 0;
+  border-block-end: 1px solid #6ae4ff80;
+  caret-color: var(--pink);
+}
+
+.archive-lookup-row button {
+  color: var(--blue);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.archive-lookup-row button:hover { color: var(--pink); }
+.archive-lookup [role="alert"] {
+  margin-block-start: 0.6rem;
+  color: var(--pink);
+}

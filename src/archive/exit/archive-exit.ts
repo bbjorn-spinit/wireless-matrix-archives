@@ -1,4 +1,4 @@
-import { allowCinematics } from './archive-motion.ts';
+import { allowCinematics } from '../options/archive-motion.ts';
 
 const shutdownDuration = 5200;
 

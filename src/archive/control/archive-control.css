@@ -1,0 +1,154 @@
+.graph-icon .graph-symbol--control,
+.survey-legend-icon .graph-symbol--control {
+  --symbol-hover-shadow: none;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 0 0.3rem currentColor);
+}
+
+.graph-control-art {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  fill: var(--surface);
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.control-console {
+  background: #0b0817;
+  border-color: #6ae4ff85;
+}
+
+.control-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 1rem;
+  border-block-end: 1px solid #6ae4ff50;
+  background: #100b22;
+  color: var(--blue);
+}
+
+.control-header h2 {
+  font-size: 0.875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.control-panel, .control-results {
+  list-style: none;
+  margin: 0;
+}
+
+.control-panel, .control-empty {
+  padding: 1rem;
+}
+
+.control-action {
+  min-inline-size: 0;
+}
+
+.control-action + .control-action {
+  margin-block-start: 0.75rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px dashed #6ae4ff35;
+}
+
+.control-header button, .control-action button {
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  font: inherit;
+  cursor: pointer;
+}
+
+.control-header button {
+  padding: 0.3rem 0.4rem;
+  white-space: nowrap;
+}
+
+.control-action button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.6em;
+  max-inline-size: 100%;
+  padding: 0.3rem 0.45rem;
+  color: var(--pink);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.control-action button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.control-console button:enabled:is(:hover, :focus-visible) {
+  background: var(--surface);
+  color: var(--pink);
+}
+
+.control-prompt {
+  flex: none;
+  color: var(--pink);
+}
+
+.control-description {
+  padding-inline: 0.45rem;
+  margin-block-end: 0.3rem;
+}
+
+.control-description, [data-control-output] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-control-output], .control-results {
+  margin-block-start: 0.35rem;
+  margin-inline-start: 1.65rem;
+  overflow-wrap: anywhere;
+}
+
+[data-control-typing]::after {
+  content: "";
+  display: inline-block;
+  inline-size: 0.55em;
+  block-size: 0.9em;
+  margin-inline-start: 0.1em;
+  vertical-align: -0.1em;
+  background: currentColor;
+}
+
+.control-announcement {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.control-results {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 1px solid #6ae4ff50;
+}
+
+.control-results > li + li {
+  margin-block-start: 0.4rem;
+}
+
+.control-results[data-control-custom-response] > li:not([data-control-error], [data-control-command="read"]),
+.control-status:empty {
+  display: none;
+}
+
+.control-results > [data-control-error] p {
+  color: var(--ice-alert);
+}

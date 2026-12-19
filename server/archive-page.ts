@@ -5,6 +5,7 @@ import { createImageUrlBuilder } from '@sanity/image-url';
 import { defineQuery } from 'groq';
 import type { Connect } from 'vite';
 import type { ArchiveIndexQueryResult, ArchiveNode, ArchiveQueryResult } from '../sanity.types.ts';
+import { controlActions, controlArtwork } from '../src/archive/control/archive-control.ts';
 import { icePrograms } from '../src/archive/ice-combat/archive-ice-combat.ts';
 import { portalArtwork, projectPortal } from '../src/archive/portal/archive-portal.ts';
 import { surveyArtwork } from '../src/archive/survey/archive-survey.ts';
@@ -17,6 +18,10 @@ type ArchiveIcon = Archive['icons'][number];
 type ArchivesBySlug = Map<string, ArchiveIndexQueryResult>;
 type DatastoreImage = Extract<NonNullable<ArchiveNode['datastoreContent']>[number], { _type: 'image' }>;
 type ImageUrlBuilder = ReturnType<typeof createImageUrlBuilder>;
+type DatastoreContent = {
+  datastoreContent?: ArchiveNode['datastoreContent'] | null;
+  information?: string | null;
+};
 
 const archiveIndexQuery = defineQuery(`*[_type == "archive" && defined(title)] | order(title asc) {_id, title, "slug": slug.current, visibility}`);
 
@@ -31,6 +36,44 @@ const archiveQuery = defineQuery(`*[_type == "archive" && _id == $id][0] {
     "iceType": iceTrigger.iceType, "difficulty": iceTrigger.difficulty,
     "portalArchiveId": portalArchive._ref,
     surveyMode, "surveyTargets": coalesce(surveyTargets[]._ref, []),
+    "controlActions": select(
+      kind == "control" && _id == coalesce($iconId, ^.startingIcon._ref) =>
+        controlActions[]{
+          label, description, response,
+          commands[]{
+            action, "targetId": target._ref,
+            "remoteDatastore": select(action == "read" =>
+              target->{
+                kind == "datastore" && archive._ref == $id && (!defined(decryptPassword) || decryptPassword == "") => {
+                  datastoreContent[_type != "image" || defined(asset->_id)], information
+                }
+              }
+            )
+          }
+        }
+    ),
+    "controlCommands": select(
+      kind == "control" && _id == coalesce($iconId, ^.startingIcon._ref) =>
+        controlCommands[]{
+          label, description, action, "targetId": target._ref,
+          "remoteDatastore": select(action == "read" =>
+            target->{
+              kind == "datastore" && archive._ref == $id && (!defined(decryptPassword) || decryptPassword == "") => {
+                datastoreContent[_type != "image" || defined(asset->_id)], information
+              }
+            }
+          )
+        }
+    ),
+    controlAction, "controlTargetId": controlTarget._ref,
+    "remoteDatastore": select(
+      kind == "control" && controlAction == "read" && _id == coalesce($iconId, ^.startingIcon._ref) =>
+        controlTarget->{
+          kind == "datastore" && archive._ref == $id && (!defined(decryptPassword) || decryptPassword == "") => {
+            datastoreContent[_type != "image" || defined(asset->_id)], information
+          }
+        }
+    ),
     "encrypted": kind == "gate" || (kind in ["datastore", "survey"] && defined(decryptPassword) && decryptPassword != ""),
     kind == "datastore" && _id == coalesce($iconId, ^.startingIcon._ref)
       && ($decrypt || !defined(decryptPassword) || decryptPassword == "") => {
@@ -49,7 +92,7 @@ function escapeHtml(value: string | null) {
   return (value ?? '').replace(/[&<>"']/g, (character) => entities[character] ?? character);
 }
 
-function renderDatastoreContent(icon: ArchiveIcon, images: ImageUrlBuilder) {
+function renderDatastoreContent(icon: ArchiveIcon | DatastoreContent, images: ImageUrlBuilder) {
   if (!('datastoreContent' in icon)) return '<p>This datastore is empty.</p>';
   if (!icon.datastoreContent?.length) {
     return icon.information?.trim()
@@ -222,7 +265,9 @@ function renderConnection(from: SceneIcon, to: SceneIcon, appearance?: 'secondar
 function renderSymbol(icon: Pick<ArchiveIcon, 'kind' | 'encrypted'>) {
   const kind = icon.kind ?? 'junction';
   const badge = (kind === 'datastore' || kind === 'survey') && icon.encrypted ? '<span class="graph-lock"></span>' : '';
-  const artwork = kind === 'portal' ? portalArtwork : kind === 'survey' ? surveyArtwork : '';
+  const artwork = kind === 'portal' ? portalArtwork
+    : kind === 'survey' ? surveyArtwork
+    : kind === 'control' ? controlArtwork : '';
   return `<span class="graph-symbol graph-symbol--${kind}" aria-hidden="true">${badge}${artwork}</span>`;
 }
 
@@ -235,6 +280,7 @@ function renderSurveyLegend(icons: Archive['icons']) {
     ['iceSpawner', 'Security Node'],
     ['portal', 'Portal'],
     ['survey', 'Survey'],
+    ['control', 'Control Node'],
   ] as const;
   const portal = projectPortal({ pitch: 0.9, heading: 0 }, 0);
   const portalSample = `<svg class="survey-legend-portal" viewBox="0 -3 64 43" aria-hidden="true">
@@ -273,6 +319,59 @@ function renderPasswordForm(icon: ArchiveIcon, action: string) {
       </div>
       <p class="icon-decrypt-status" role="status"></p>
     </form>
+  </dialog>`;
+}
+
+function renderControlPanel(icon: ArchiveIcon, icons: ArchiveIcon[], images: ImageUrlBuilder) {
+  const actions = icon.controlActions ?? (icon.controlCommands ?? [{
+    action: icon.controlAction, targetId: icon.controlTargetId, label: null,
+    description: null, remoteDatastore: icon.remoteDatastore,
+  }]).map(({ label, description, ...command }) => ({
+    label: label || controlActions.find(({ value }) => value === command.action)?.title || null,
+    description,
+    response: null,
+    commands: [command],
+  }));
+
+  const entries = actions.flatMap(({ label, description, response, commands }) => {
+    const results = commands?.map(({ action, targetId, remoteDatastore }) => {
+      const command = controlActions.find(({ value }) => value === action);
+      const target = command && icons.find(({ _id, kind }) => _id === targetId && kind === command.targetKind);
+      if (!command || !target) {
+        return '<li data-control-error><p>Control link unavailable.</p></li>';
+      }
+      const reader = command.value === 'read'
+        ? `<div class="icon-information control-reader" hidden>${target.encrypted ? ''
+          : renderDatastoreContent(remoteDatastore ?? {}, images)}</div>`
+        : '';
+      return `<li data-control-command="${command.value}" data-control-target="${escapeHtml(target._id)}"
+        ${target.encrypted && command.value === 'read' ? ' data-control-encrypted' : ''}>
+        <p><strong>${escapeHtml(target.title ?? 'Unnamed icon')}</strong></p>
+        <p class="control-status"></p>
+        ${reader}
+      </li>`;
+    }) ?? [];
+
+    if (!label?.trim() || !results.length) return [];
+    const reply = response?.trim();
+    return [`<li class="control-action">
+      ${description?.trim() ? `<p class="control-description">${escapeHtml(description)}</p>` : ''}
+      <button type="button" data-control-run><span class="control-prompt" aria-hidden="true">&gt;</span>${escapeHtml(label)}</button>
+      ${reply ? `<div class="control-response" data-response="${escapeHtml(reply)}">
+        <p data-control-output aria-hidden="true" hidden></p>
+        <p class="control-announcement" role="status"></p>
+      </div>` : ''}
+      <ul class="control-results" role="list" aria-live="polite"${reply ? ' data-control-custom-response' : ''} hidden>${results.join('')}</ul>
+    </li>`];
+  });
+
+  return `<dialog class="datastore-window control-console" id="control-window" aria-labelledby="control-title">
+    <form class="control-header" method="dialog">
+      <h2 id="control-title">${escapeHtml(icon.title)}</h2>
+      <button type="submit" aria-label="Close control console" autofocus>[ Close ]</button>
+    </form>
+    ${entries.length ? `<ul class="control-panel" role="list">${entries.join('')}</ul>`
+      : '<p class="control-empty">No control link available.</p>'}
   </dialog>`;
 }
 
@@ -341,7 +440,7 @@ function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, starti
       <span class="graph-pad" aria-hidden="true"></span>
       <span class="graph-icon graph-distant" aria-hidden="true">
         ${watchedIcons.has(destination.icon._id) ? '<span class="graph-label graph-watched-distant"></span>' : ''}
-        ${['gate', 'iceSpawner', 'portal', 'survey'].includes(destination.icon.kind ?? '') ? renderSymbol(destination.icon) : '<span class="graph-symbol graph-symbol--junction"></span>'}
+        ${['gate', 'iceSpawner', 'portal', 'survey', 'control'].includes(destination.icon.kind ?? '') ? renderSymbol(destination.icon) : '<span class="graph-symbol graph-symbol--junction"></span>'}
       </span>
     </div>
   `).join('');
@@ -349,6 +448,7 @@ function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, starti
   const datastore = icon.kind === 'datastore';
   const survey = icon.kind === 'survey';
   const portal = icon.kind === 'portal';
+  const control = icon.kind === 'control';
   const surveyNetwork = archive.icons.some(({ kind }) => kind === 'survey')
     ? archive.icons.map(node => ({
       id: node._id,
@@ -360,10 +460,10 @@ function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, starti
       watched: watchedIcons.has(node._id),
     }))
     : null;
-  const actionLabel = portal ? 'Descend' : icon.encrypted ? 'Decrypt' : survey ? 'Display Map' : 'Enter';
+  const actionLabel = portal ? 'Descend' : icon.encrypted ? 'Decrypt' : survey ? 'Display Map' : control ? 'Open Console' : 'Enter';
   const controls = icon.encrypted ? 'aria-haspopup="dialog" aria-controls="decrypt-window"'
     : survey ? 'aria-controls="survey-controls" aria-expanded="false"'
-    : 'aria-haspopup="dialog" aria-controls="datastore-window"';
+    : `aria-haspopup="dialog" aria-controls="${control ? 'control-window' : 'datastore-window'}"`;
   const actionAttributes = portal ? `data-portal-destination="${escapeHtml(portalPath ?? null)}"` : controls;
   return page(archive.title ?? 'Archive', `
     <div class="dungeon-heading">
@@ -379,7 +479,7 @@ function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, starti
         <div class="graph-position graph-position--current" ${positionAttributes(current, watchedIcons.has(icon._id))}>
           <span class="graph-pad" aria-hidden="true"></span>
           <div class="graph-icon graph-current" aria-current="location">
-            ${icon.encrypted || datastore || portal || survey ? `
+            ${icon.encrypted || datastore || portal || survey || control ? `
               <h2 class="graph-icon-heading" id="icon-title" tabindex="-1">
                 <button type="button" class="graph-enter${icon.encrypted ? ' graph-decrypt' : ''}" ${icon.kind === 'gate' ? 'data-gate-trigger' : ''} ${actionAttributes}>
                   <span class="graph-label">
@@ -465,6 +565,7 @@ function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, starti
         </form>
       </dialog>` : ''}
     ${icon.encrypted ? renderPasswordForm(icon, destinationHref(icon._id)) : ''}
+    ${control ? renderControlPanel(icon, archive.icons, images) : ''}
     ${datastore ? `
       <dialog class="datastore-window" id="datastore-window" aria-labelledby="datastore-title">
         <form class="datastore-titlebar" method="dialog">

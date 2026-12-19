@@ -16,6 +16,7 @@ import {
 import { createJumpRenderer, playArchiveEntry } from '../entry/archive-entry.ts';
 import { playArchiveExit } from '../exit/archive-exit.ts';
 import { portalArtwork, portalThroatFraction, watchArchivePortals } from '../portal/archive-portal.ts';
+import { controlArtwork } from '../control/archive-control.ts';
 import { fightWhiteIce } from '../ice-combat/archive-ice-combat.ts';
 import { bindSurveyPanAndZoom, readSurveyNetwork, scanSurvey, surveyArtwork, surveyEdges, type SurveyIcon } from '../survey/archive-survey.ts';
 import { activeWatchRules, advanceIce, animateIceDetection, drawIce, readButtonEyePosition, readIceNetwork, readWatchEyeColors, restoreWatchEyeColors, showIceIntent, spawnIce, type IceNetwork, type IceUnit } from '../ice/archive-ice.ts';
@@ -126,6 +127,8 @@ function showExploredIcons(graph: HTMLElement, camera: ArchiveCamera, overhead =
       glyph.innerHTML = portalArtwork;
     } else if (glyph.classList.contains('graph-symbol--survey')) {
       glyph.innerHTML = surveyArtwork;
+    } else if (glyph.classList.contains('graph-symbol--control')) {
+      glyph.innerHTML = controlArtwork;
     }
     const label = document.createElement('span');
     label.className = 'graph-label';
@@ -193,15 +196,21 @@ function forceJackOut(interceptor: 'black' | 'white') {
   return false;
 }
 
+function removeIce(graph: HTMLElement, spawner: string) {
+  iceUnits = iceUnits.filter((unit) => unit.spawner !== spawner);
+  detectingIce = detectingIce.filter((id) => id !== spawner);
+  if (!detectingIce.length) alertedIcon = undefined;
+  drawIce(graph, iceNetwork, iceUnits, renderedCameras.get(graph) ?? getCamera(graph));
+  previewIceRoute(graph);
+}
+
 async function resolveIceIntercept(graph: HTMLElement, player: string) {
   const attackers = interceptingIce(player);
   if (attackers.some(({ type }) => type === 'black')) return forceJackOut('black');
   for (const attacker of attackers) {
     const dialog = graph.parentElement?.querySelector<HTMLDialogElement>('#ice-combat');
     if (!dialog || !await fightWhiteIce(dialog, attacker.difficulty)) return forceJackOut('white');
-    iceUnits = iceUnits.filter((unit) => unit.spawner !== attacker.spawner);
-    drawIce(graph, iceNetwork, iceUnits, renderedCameras.get(graph) ?? getCamera(graph));
-    previewIceRoute(graph);
+    removeIce(graph, attacker.spawner);
   }
   return true;
 }
@@ -722,6 +731,141 @@ async function showSurvey(graph: HTMLElement, controls: HTMLElement) {
   bindSurveyPanAndZoom(graph, controls, points, overhead, draw, inputs.signal);
 }
 
+function lockGate(id: string) {
+  unlockedIcons.delete(id);
+  playerLockedGates.add(id);
+}
+
+function runControlCommand(command: HTMLElement, graph: HTMLElement) {
+  const id = command.dataset.controlTarget;
+  const action = command.dataset.controlCommand;
+  const status = command.querySelector('.control-status');
+  if (!id || !status) return false;
+
+  if (action === 'read') {
+    const reader = command.querySelector<HTMLElement>('.control-reader');
+    if (!reader) return false;
+    if (command.hasAttribute('data-control-encrypted')) {
+      const content = unlockedIcons.get(id);
+      if (typeof content !== 'string') {
+        command.dataset.controlError = '';
+        status.textContent = 'Datastore encrypted. Decrypt it at its icon first.';
+        return false;
+      }
+      reader.innerHTML = content;
+    }
+    command.removeAttribute('data-control-error');
+    status.textContent = '';
+    reader.hidden = false;
+    return true;
+  }
+
+  if (action === 'lockGate' || action === 'unlockGate') {
+    const open = action === 'unlockGate';
+    if (gateOpenForIce(id) === open) {
+      status.textContent = open ? 'Gate already unlocked.' : 'Gate already locked.';
+      return false;
+    }
+    if (open) {
+      unlockedIcons.set(id, null);
+      playerLockedGates.delete(id);
+    } else {
+      lockGate(id);
+    }
+    status.textContent = open ? 'Gate unlocked.' : 'Gate locked.';
+    return true;
+  }
+
+  if (action === 'destroyIce') {
+    if (!iceUnits.some(({ spawner }) => spawner === id)) {
+      status.textContent = 'No I.C.E. remains at this security link.';
+      return false;
+    }
+    removeIce(graph, id);
+    status.textContent = 'I.C.E. destroyed.';
+    return true;
+  }
+
+  return false;
+}
+
+const responseAnimations = new WeakMap<HTMLElement, AbortController>();
+
+function showControlResponse(response: HTMLElement, dialog: HTMLDialogElement) {
+  const output = response.querySelector<HTMLElement>('[data-control-output]');
+  const announcement = response.querySelector('.control-announcement');
+  const message = response.dataset.response;
+  if (!output || !announcement || !message) return;
+
+  responseAnimations.get(response)?.abort();
+  responseAnimations.delete(response);
+  output.hidden = false;
+  announcement.textContent = '';
+
+  if (!allowMotion()) {
+    output.removeAttribute('data-control-typing');
+    output.textContent = message;
+    announcement.textContent = message;
+    return;
+  }
+
+  const controller = new AbortController();
+  const { signal } = controller;
+  responseAnimations.set(response, controller);
+  output.textContent = '';
+  output.dataset.controlTyping = '';
+  const characters = Array.from(new Intl.Segmenter().segment(message), ({ segment }) => segment);
+  const duration = Math.min(2200, characters.length * 22);
+  const finish = () => {
+    if (responseAnimations.get(response) !== controller) return;
+    responseAnimations.delete(response);
+    controller.abort();
+    output.removeAttribute('data-control-typing');
+    output.textContent = message;
+    announcement.textContent = message;
+  };
+
+  dialog.addEventListener('close', () => {
+    if (!dialog.open) finish();
+  }, { signal });
+  document.addEventListener('archive-motion-change', finish, { signal });
+  void animateFrames(duration, signal, (elapsed) => {
+    const length = Math.floor(Math.min(elapsed / duration, 1) * characters.length);
+    output.textContent = characters.slice(0, length).join('');
+  }).then(finish);
+}
+
+async function runControlAction(button: HTMLButtonElement) {
+  const page = button.closest<HTMLElement>('main.archive-page');
+  const graph = page?.querySelector<HTMLElement>(graphSelector);
+  const dialog = button.closest<HTMLDialogElement>('#control-window');
+  const action = button.closest('.control-action');
+  const results = action?.querySelector<HTMLElement>('.control-results');
+  const response = action?.querySelector<HTMLElement>('.control-response');
+  if (!page || !graph || !dialog?.open || !results || pending || button.disabled) return;
+
+  const eyeOrigin = readButtonEyePosition(graph.querySelector('.graph-position--current'));
+  button.disabled = true;
+  try {
+    let acted = false;
+    for (const command of results.querySelectorAll<HTMLElement>('[data-control-command]')) {
+      if (runControlCommand(command, graph)) acted = true;
+    }
+    if (acted) {
+      updateIconAccess(page);
+      dialog.close();
+      if (!await takeIceAction(graph, undefined, eyeOrigin) || !graph.isConnected) return;
+    }
+
+    results.hidden = Boolean(response) && !results.querySelector('[data-control-error], [data-control-command="read"]');
+    if (acted) dialog.showModal();
+    if (response) showControlResponse(response, dialog);
+  } finally {
+    button.disabled = false;
+    if (dialog.open) button.focus({ preventScroll: true });
+  }
+}
+
 async function confirmGateLock(button: HTMLButtonElement) {
   const page = button.closest<HTMLElement>('main.archive-page');
   const position = button.closest<HTMLElement>('[data-icon]');
@@ -753,8 +897,7 @@ async function confirmGateLock(button: HTMLButtonElement) {
 
   const buttonEyeOrigin = readButtonEyePosition(position);
   if (newPassword) playerGatePasswords.set(iconId, newPassword);
-  unlockedIcons.delete(iconId);
-  playerLockedGates.add(iconId);
+  lockGate(iconId);
   if (atGate) gateDepartureId = iconId;
   updateIconAccess(page);
   if (button.hidden) position.querySelector<HTMLElement>('.graph-destination[href]')?.focus({ preventScroll: true });
@@ -1087,6 +1230,12 @@ document.addEventListener('click', (event) => {
     return;
   }
 
+  const control = event.target.closest<HTMLButtonElement>('[data-control-run]');
+  if (control) {
+    void runControlAction(control);
+    return;
+  }
+
   const enter = event.target.closest<HTMLButtonElement>('.graph-enter');
   if (enter) {
     const graph = enter.closest<HTMLElement>(graphSelector);
@@ -1096,7 +1245,7 @@ document.addEventListener('click', (event) => {
     if (!graph || !panel || pending || enter.disabled) return;
     const dialog = panel instanceof HTMLDialogElement ? panel : undefined;
     if (dialog?.open) return;
-    if (enter.matches('.graph-decrypt')) dialog?.showModal();
+    if (enter.matches('.graph-decrypt') || dialog?.id === 'control-window') dialog?.showModal();
     else {
       enter.disabled = true;
       void takeIceAction(graph).finally(() => { enter.disabled = false; }).then((safe) => {

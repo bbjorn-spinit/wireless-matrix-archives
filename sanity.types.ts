@@ -56,7 +56,14 @@ export type ArchiveNode = {
   _rev: string;
   title?: string;
   archive?: ArchiveReference;
-  kind?: "datastore" | "junction" | "gate" | "iceSpawner" | "portal" | "survey";
+  kind?:
+    | "datastore"
+    | "junction"
+    | "gate"
+    | "iceSpawner"
+    | "portal"
+    | "survey"
+    | "control";
   iceTrigger?: {
     iceType?: "black" | "white";
     difficulty?: "easy" | "medium" | "hard";
@@ -80,6 +87,31 @@ export type ArchiveNode = {
       _key: string;
     } & ArchiveNodeReference
   >;
+  controlActions?: Array<{
+    label?: string;
+    description?: string;
+    response?: string;
+    commands?: Array<{
+      action?: "read" | "unlockGate" | "lockGate" | "destroyIce";
+      target?: ArchiveNodeReference;
+      label?: string;
+      description?: string;
+      _type: "controlCommand";
+      _key: string;
+    }>;
+    _type: "controlActionGroup";
+    _key: string;
+  }>;
+  controlCommands?: Array<{
+    action?: "read" | "unlockGate" | "lockGate" | "destroyIce";
+    target?: ArchiveNodeReference;
+    label?: string;
+    description?: string;
+    _type: "controlCommand";
+    _key: string;
+  }>;
+  controlAction?: "read" | "unlockGate" | "lockGate" | "destroyIce";
+  controlTarget?: ArchiveNodeReference;
   decryptPassword?: string;
   datastoreContent?: Array<
     | {
@@ -308,7 +340,7 @@ export type ArchiveIndexQueryResult = Array<{
 
 // Source: server/archive-page.ts
 // Variable: archiveQuery
-// Query: *[_type == "archive" && _id == $id][0] {  title,  "startingIcon": startingIcon._ref,  "icons": *[_type == "archiveNode" && archive._ref == ^._id] | order(title asc) {    _id, title, kind, "connections": coalesce(connections[]._ref, []),    "watched": coalesce(iceTrigger.watchedIcons[]._ref, []),    "watchRules": coalesce(iceTrigger.watchRules[defined(icon._ref)]{_key, "id": icon._ref,      "arrival": coalesce(arrival, 100), "interaction": coalesce(interaction, 0)}, []),    "iceType": iceTrigger.iceType, "difficulty": iceTrigger.difficulty,    "portalArchiveId": portalArchive._ref,    surveyMode, "surveyTargets": coalesce(surveyTargets[]._ref, []),    "encrypted": kind == "gate" || (kind in ["datastore", "survey"] && defined(decryptPassword) && decryptPassword != ""),    kind == "datastore" && _id == coalesce($iconId, ^.startingIcon._ref)      && ($decrypt || !defined(decryptPassword) || decryptPassword == "") => {      datastoreContent[_type != "image" || defined(asset->_id)], information    },    $decrypt && kind in ["gate", "datastore", "survey"] && _id == coalesce($iconId, ^.startingIcon._ref) => {      decryptPassword    }  }}
+// Query: *[_type == "archive" && _id == $id][0] {  title,  "startingIcon": startingIcon._ref,  "icons": *[_type == "archiveNode" && archive._ref == ^._id] | order(title asc) {    _id, title, kind, "connections": coalesce(connections[]._ref, []),    "watched": coalesce(iceTrigger.watchedIcons[]._ref, []),    "watchRules": coalesce(iceTrigger.watchRules[defined(icon._ref)]{_key, "id": icon._ref,      "arrival": coalesce(arrival, 100), "interaction": coalesce(interaction, 0)}, []),    "iceType": iceTrigger.iceType, "difficulty": iceTrigger.difficulty,    "portalArchiveId": portalArchive._ref,    surveyMode, "surveyTargets": coalesce(surveyTargets[]._ref, []),    "controlActions": select(      kind == "control" && _id == coalesce($iconId, ^.startingIcon._ref) =>        controlActions[]{          label, description, response,          commands[]{            action, "targetId": target._ref,            "remoteDatastore": select(action == "read" =>              target->{                kind == "datastore" && archive._ref == $id && (!defined(decryptPassword) || decryptPassword == "") => {                  datastoreContent[_type != "image" || defined(asset->_id)], information                }              }            )          }        }    ),    "controlCommands": select(      kind == "control" && _id == coalesce($iconId, ^.startingIcon._ref) =>        controlCommands[]{          label, description, action, "targetId": target._ref,          "remoteDatastore": select(action == "read" =>            target->{              kind == "datastore" && archive._ref == $id && (!defined(decryptPassword) || decryptPassword == "") => {                datastoreContent[_type != "image" || defined(asset->_id)], information              }            }          )        }    ),    controlAction, "controlTargetId": controlTarget._ref,    "remoteDatastore": select(      kind == "control" && controlAction == "read" && _id == coalesce($iconId, ^.startingIcon._ref) =>        controlTarget->{          kind == "datastore" && archive._ref == $id && (!defined(decryptPassword) || decryptPassword == "") => {            datastoreContent[_type != "image" || defined(asset->_id)], information          }        }    ),    "encrypted": kind == "gate" || (kind in ["datastore", "survey"] && defined(decryptPassword) && decryptPassword != ""),    kind == "datastore" && _id == coalesce($iconId, ^.startingIcon._ref)      && ($decrypt || !defined(decryptPassword) || decryptPassword == "") => {      datastoreContent[_type != "image" || defined(asset->_id)], information    },    $decrypt && kind in ["gate", "datastore", "survey"] && _id == coalesce($iconId, ^.startingIcon._ref) => {      decryptPassword    }  }}
 export type ArchiveQueryResult = {
   title: string | null;
   startingIcon: string | null;
@@ -317,6 +349,7 @@ export type ArchiveQueryResult = {
         _id: string;
         title: string | null;
         kind:
+          | "control"
           | "datastore"
           | "gate"
           | "iceSpawner"
@@ -339,6 +372,131 @@ export type ArchiveQueryResult = {
         portalArchiveId: string | null;
         surveyMode: "all" | "reachable" | "selected" | null;
         surveyTargets: Array<string> | Array<never>;
+        controlActions: Array<{
+          label: string | null;
+          description: string | null;
+          response: string | null;
+          commands: Array<{
+            action: "destroyIce" | "lockGate" | "read" | "unlockGate" | null;
+            targetId: string | null;
+            remoteDatastore:
+              | {}
+              | {
+                  datastoreContent: Array<
+                    | {
+                        children?: Array<{
+                          marks?: Array<string>;
+                          text?: string;
+                          _type: "span";
+                          _key: string;
+                        }>;
+                        style?: "blockquote" | "h3" | "h4" | "normal";
+                        listItem?: "bullet" | "number";
+                        markDefs?: Array<{
+                          href?: string;
+                          _type: "link";
+                          _key: string;
+                        }>;
+                        level?: number;
+                        _type: "block";
+                        _key: string;
+                      }
+                    | {
+                        asset?: SanityImageAssetReference;
+                        media?: unknown;
+                        hotspot?: SanityImageHotspot;
+                        crop?: SanityImageCrop;
+                        alt?: string;
+                        caption?: string;
+                        _type: "image";
+                        _key: string;
+                      }
+                  > | null;
+                  information: string | null;
+                }
+              | null;
+          }> | null;
+        }> | null;
+        controlCommands: Array<{
+          label: string | null;
+          description: string | null;
+          action: "destroyIce" | "lockGate" | "read" | "unlockGate" | null;
+          targetId: string | null;
+          remoteDatastore:
+            | {}
+            | {
+                datastoreContent: Array<
+                  | {
+                      children?: Array<{
+                        marks?: Array<string>;
+                        text?: string;
+                        _type: "span";
+                        _key: string;
+                      }>;
+                      style?: "blockquote" | "h3" | "h4" | "normal";
+                      listItem?: "bullet" | "number";
+                      markDefs?: Array<{
+                        href?: string;
+                        _type: "link";
+                        _key: string;
+                      }>;
+                      level?: number;
+                      _type: "block";
+                      _key: string;
+                    }
+                  | {
+                      asset?: SanityImageAssetReference;
+                      media?: unknown;
+                      hotspot?: SanityImageHotspot;
+                      crop?: SanityImageCrop;
+                      alt?: string;
+                      caption?: string;
+                      _type: "image";
+                      _key: string;
+                    }
+                > | null;
+                information: string | null;
+              }
+            | null;
+        }> | null;
+        controlAction: "destroyIce" | "lockGate" | "read" | "unlockGate" | null;
+        controlTargetId: string | null;
+        remoteDatastore:
+          | {}
+          | {
+              datastoreContent: Array<
+                | {
+                    children?: Array<{
+                      marks?: Array<string>;
+                      text?: string;
+                      _type: "span";
+                      _key: string;
+                    }>;
+                    style?: "blockquote" | "h3" | "h4" | "normal";
+                    listItem?: "bullet" | "number";
+                    markDefs?: Array<{
+                      href?: string;
+                      _type: "link";
+                      _key: string;
+                    }>;
+                    level?: number;
+                    _type: "block";
+                    _key: string;
+                  }
+                | {
+                    asset?: SanityImageAssetReference;
+                    media?: unknown;
+                    hotspot?: SanityImageHotspot;
+                    crop?: SanityImageCrop;
+                    alt?: string;
+                    caption?: string;
+                    _type: "image";
+                    _key: string;
+                  }
+              > | null;
+              information: string | null;
+            }
+          | null;
         encrypted: boolean | false | true;
         datastoreContent: Array<
           | {
@@ -377,6 +535,7 @@ export type ArchiveQueryResult = {
         _id: string;
         title: string | null;
         kind:
+          | "control"
           | "datastore"
           | "gate"
           | "iceSpawner"
@@ -399,6 +558,131 @@ export type ArchiveQueryResult = {
         portalArchiveId: string | null;
         surveyMode: "all" | "reachable" | "selected" | null;
         surveyTargets: Array<string> | Array<never>;
+        controlActions: Array<{
+          label: string | null;
+          description: string | null;
+          response: string | null;
+          commands: Array<{
+            action: "destroyIce" | "lockGate" | "read" | "unlockGate" | null;
+            targetId: string | null;
+            remoteDatastore:
+              | {}
+              | {
+                  datastoreContent: Array<
+                    | {
+                        children?: Array<{
+                          marks?: Array<string>;
+                          text?: string;
+                          _type: "span";
+                          _key: string;
+                        }>;
+                        style?: "blockquote" | "h3" | "h4" | "normal";
+                        listItem?: "bullet" | "number";
+                        markDefs?: Array<{
+                          href?: string;
+                          _type: "link";
+                          _key: string;
+                        }>;
+                        level?: number;
+                        _type: "block";
+                        _key: string;
+                      }
+                    | {
+                        asset?: SanityImageAssetReference;
+                        media?: unknown;
+                        hotspot?: SanityImageHotspot;
+                        crop?: SanityImageCrop;
+                        alt?: string;
+                        caption?: string;
+                        _type: "image";
+                        _key: string;
+                      }
+                  > | null;
+                  information: string | null;
+                }
+              | null;
+          }> | null;
+        }> | null;
+        controlCommands: Array<{
+          label: string | null;
+          description: string | null;
+          action: "destroyIce" | "lockGate" | "read" | "unlockGate" | null;
+          targetId: string | null;
+          remoteDatastore:
+            | {}
+            | {
+                datastoreContent: Array<
+                  | {
+                      children?: Array<{
+                        marks?: Array<string>;
+                        text?: string;
+                        _type: "span";
+                        _key: string;
+                      }>;
+                      style?: "blockquote" | "h3" | "h4" | "normal";
+                      listItem?: "bullet" | "number";
+                      markDefs?: Array<{
+                        href?: string;
+                        _type: "link";
+                        _key: string;
+                      }>;
+                      level?: number;
+                      _type: "block";
+                      _key: string;
+                    }
+                  | {
+                      asset?: SanityImageAssetReference;
+                      media?: unknown;
+                      hotspot?: SanityImageHotspot;
+                      crop?: SanityImageCrop;
+                      alt?: string;
+                      caption?: string;
+                      _type: "image";
+                      _key: string;
+                    }
+                > | null;
+                information: string | null;
+              }
+            | null;
+        }> | null;
+        controlAction: "destroyIce" | "lockGate" | "read" | "unlockGate" | null;
+        controlTargetId: string | null;
+        remoteDatastore:
+          | {}
+          | {
+              datastoreContent: Array<
+                | {
+                    children?: Array<{
+                      marks?: Array<string>;
+                      text?: string;
+                      _type: "span";
+                      _key: string;
+                    }>;
+                    style?: "blockquote" | "h3" | "h4" | "normal";
+                    listItem?: "bullet" | "number";
+                    markDefs?: Array<{
+                      href?: string;
+                      _type: "link";
+                      _key: string;
+                    }>;
+                    level?: number;
+                    _type: "block";
+                    _key: string;
+                  }
+                | {
+                    asset?: SanityImageAssetReference;
+                    media?: unknown;
+                    hotspot?: SanityImageHotspot;
+                    crop?: SanityImageCrop;
+                    alt?: string;
+                    caption?: string;
+                    _type: "image";
+                    _key: string;
+                  }
+              > | null;
+              information: string | null;
+            }
+          | null;
         encrypted: boolean | false | true;
         datastoreContent: Array<
           | {
@@ -436,6 +720,7 @@ export type ArchiveQueryResult = {
         _id: string;
         title: string | null;
         kind:
+          | "control"
           | "datastore"
           | "gate"
           | "iceSpawner"
@@ -458,6 +743,131 @@ export type ArchiveQueryResult = {
         portalArchiveId: string | null;
         surveyMode: "all" | "reachable" | "selected" | null;
         surveyTargets: Array<string> | Array<never>;
+        controlActions: Array<{
+          label: string | null;
+          description: string | null;
+          response: string | null;
+          commands: Array<{
+            action: "destroyIce" | "lockGate" | "read" | "unlockGate" | null;
+            targetId: string | null;
+            remoteDatastore:
+              | {}
+              | {
+                  datastoreContent: Array<
+                    | {
+                        children?: Array<{
+                          marks?: Array<string>;
+                          text?: string;
+                          _type: "span";
+                          _key: string;
+                        }>;
+                        style?: "blockquote" | "h3" | "h4" | "normal";
+                        listItem?: "bullet" | "number";
+                        markDefs?: Array<{
+                          href?: string;
+                          _type: "link";
+                          _key: string;
+                        }>;
+                        level?: number;
+                        _type: "block";
+                        _key: string;
+                      }
+                    | {
+                        asset?: SanityImageAssetReference;
+                        media?: unknown;
+                        hotspot?: SanityImageHotspot;
+                        crop?: SanityImageCrop;
+                        alt?: string;
+                        caption?: string;
+                        _type: "image";
+                        _key: string;
+                      }
+                  > | null;
+                  information: string | null;
+                }
+              | null;
+          }> | null;
+        }> | null;
+        controlCommands: Array<{
+          label: string | null;
+          description: string | null;
+          action: "destroyIce" | "lockGate" | "read" | "unlockGate" | null;
+          targetId: string | null;
+          remoteDatastore:
+            | {}
+            | {
+                datastoreContent: Array<
+                  | {
+                      children?: Array<{
+                        marks?: Array<string>;
+                        text?: string;
+                        _type: "span";
+                        _key: string;
+                      }>;
+                      style?: "blockquote" | "h3" | "h4" | "normal";
+                      listItem?: "bullet" | "number";
+                      markDefs?: Array<{
+                        href?: string;
+                        _type: "link";
+                        _key: string;
+                      }>;
+                      level?: number;
+                      _type: "block";
+                      _key: string;
+                    }
+                  | {
+                      asset?: SanityImageAssetReference;
+                      media?: unknown;
+                      hotspot?: SanityImageHotspot;
+                      crop?: SanityImageCrop;
+                      alt?: string;
+                      caption?: string;
+                      _type: "image";
+                      _key: string;
+                    }
+                > | null;
+                information: string | null;
+              }
+            | null;
+        }> | null;
+        controlAction: "destroyIce" | "lockGate" | "read" | "unlockGate" | null;
+        controlTargetId: string | null;
+        remoteDatastore:
+          | {}
+          | {
+              datastoreContent: Array<
+                | {
+                    children?: Array<{
+                      marks?: Array<string>;
+                      text?: string;
+                      _type: "span";
+                      _key: string;
+                    }>;
+                    style?: "blockquote" | "h3" | "h4" | "normal";
+                    listItem?: "bullet" | "number";
+                    markDefs?: Array<{
+                      href?: string;
+                      _type: "link";
+                      _key: string;
+                    }>;
+                    level?: number;
+                    _type: "block";
+                    _key: string;
+                  }
+                | {
+                    asset?: SanityImageAssetReference;
+                    media?: unknown;
+                    hotspot?: SanityImageHotspot;
+                    crop?: SanityImageCrop;
+                    alt?: string;
+                    caption?: string;
+                    _type: "image";
+                    _key: string;
+                  }
+              > | null;
+              information: string | null;
+            }
+          | null;
         encrypted: boolean | false | true;
         decryptPassword: string | null;
       }
@@ -465,6 +875,7 @@ export type ArchiveQueryResult = {
         _id: string;
         title: string | null;
         kind:
+          | "control"
           | "datastore"
           | "gate"
           | "iceSpawner"
@@ -487,6 +898,131 @@ export type ArchiveQueryResult = {
         portalArchiveId: string | null;
         surveyMode: "all" | "reachable" | "selected" | null;
         surveyTargets: Array<string> | Array<never>;
+        controlActions: Array<{
+          label: string | null;
+          description: string | null;
+          response: string | null;
+          commands: Array<{
+            action: "destroyIce" | "lockGate" | "read" | "unlockGate" | null;
+            targetId: string | null;
+            remoteDatastore:
+              | {}
+              | {
+                  datastoreContent: Array<
+                    | {
+                        children?: Array<{
+                          marks?: Array<string>;
+                          text?: string;
+                          _type: "span";
+                          _key: string;
+                        }>;
+                        style?: "blockquote" | "h3" | "h4" | "normal";
+                        listItem?: "bullet" | "number";
+                        markDefs?: Array<{
+                          href?: string;
+                          _type: "link";
+                          _key: string;
+                        }>;
+                        level?: number;
+                        _type: "block";
+                        _key: string;
+                      }
+                    | {
+                        asset?: SanityImageAssetReference;
+                        media?: unknown;
+                        hotspot?: SanityImageHotspot;
+                        crop?: SanityImageCrop;
+                        alt?: string;
+                        caption?: string;
+                        _type: "image";
+                        _key: string;
+                      }
+                  > | null;
+                  information: string | null;
+                }
+              | null;
+          }> | null;
+        }> | null;
+        controlCommands: Array<{
+          label: string | null;
+          description: string | null;
+          action: "destroyIce" | "lockGate" | "read" | "unlockGate" | null;
+          targetId: string | null;
+          remoteDatastore:
+            | {}
+            | {
+                datastoreContent: Array<
+                  | {
+                      children?: Array<{
+                        marks?: Array<string>;
+                        text?: string;
+                        _type: "span";
+                        _key: string;
+                      }>;
+                      style?: "blockquote" | "h3" | "h4" | "normal";
+                      listItem?: "bullet" | "number";
+                      markDefs?: Array<{
+                        href?: string;
+                        _type: "link";
+                        _key: string;
+                      }>;
+                      level?: number;
+                      _type: "block";
+                      _key: string;
+                    }
+                  | {
+                      asset?: SanityImageAssetReference;
+                      media?: unknown;
+                      hotspot?: SanityImageHotspot;
+                      crop?: SanityImageCrop;
+                      alt?: string;
+                      caption?: string;
+                      _type: "image";
+                      _key: string;
+                    }
+                > | null;
+                information: string | null;
+              }
+            | null;
+        }> | null;
+        controlAction: "destroyIce" | "lockGate" | "read" | "unlockGate" | null;
+        controlTargetId: string | null;
+        remoteDatastore:
+          | {}
+          | {
+              datastoreContent: Array<
+                | {
+                    children?: Array<{
+                      marks?: Array<string>;
+                      text?: string;
+                      _type: "span";
+                      _key: string;
+                    }>;
+                    style?: "blockquote" | "h3" | "h4" | "normal";
+                    listItem?: "bullet" | "number";
+                    markDefs?: Array<{
+                      href?: string;
+                      _type: "link";
+                      _key: string;
+                    }>;
+                    level?: number;
+                    _type: "block";
+                    _key: string;
+                  }
+                | {
+                    asset?: SanityImageAssetReference;
+                    media?: unknown;
+                    hotspot?: SanityImageHotspot;
+                    crop?: SanityImageCrop;
+                    alt?: string;
+                    caption?: string;
+                    _type: "image";
+                    _key: string;
+                  }
+              > | null;
+              information: string | null;
+            }
+          | null;
         encrypted: boolean | false | true;
       }
   >;
@@ -496,7 +1032,7 @@ export type ArchiveQueryResult = {
 declare global {
   interface SanityQueries {
     '*[_type == "archive" && defined(title)] | order(title asc) {_id, title, "slug": slug.current, visibility}': ArchiveIndexQueryResult;
-    '*[_type == "archive" && _id == $id][0] {\n  title,\n  "startingIcon": startingIcon._ref,\n  "icons": *[_type == "archiveNode" && archive._ref == ^._id] | order(title asc) {\n    _id, title, kind, "connections": coalesce(connections[]._ref, []),\n    "watched": coalesce(iceTrigger.watchedIcons[]._ref, []),\n    "watchRules": coalesce(iceTrigger.watchRules[defined(icon._ref)]{_key, "id": icon._ref,\n      "arrival": coalesce(arrival, 100), "interaction": coalesce(interaction, 0)}, []),\n    "iceType": iceTrigger.iceType, "difficulty": iceTrigger.difficulty,\n    "portalArchiveId": portalArchive._ref,\n    surveyMode, "surveyTargets": coalesce(surveyTargets[]._ref, []),\n    "encrypted": kind == "gate" || (kind in ["datastore", "survey"] && defined(decryptPassword) && decryptPassword != ""),\n    kind == "datastore" && _id == coalesce($iconId, ^.startingIcon._ref)\n      && ($decrypt || !defined(decryptPassword) || decryptPassword == "") => {\n      datastoreContent[_type != "image" || defined(asset->_id)], information\n    },\n    $decrypt && kind in ["gate", "datastore", "survey"] && _id == coalesce($iconId, ^.startingIcon._ref) => {\n      decryptPassword\n    }\n  }\n}': ArchiveQueryResult;
+    '*[_type == "archive" && _id == $id][0] {\n  title,\n  "startingIcon": startingIcon._ref,\n  "icons": *[_type == "archiveNode" && archive._ref == ^._id] | order(title asc) {\n    _id, title, kind, "connections": coalesce(connections[]._ref, []),\n    "watched": coalesce(iceTrigger.watchedIcons[]._ref, []),\n    "watchRules": coalesce(iceTrigger.watchRules[defined(icon._ref)]{_key, "id": icon._ref,\n      "arrival": coalesce(arrival, 100), "interaction": coalesce(interaction, 0)}, []),\n    "iceType": iceTrigger.iceType, "difficulty": iceTrigger.difficulty,\n    "portalArchiveId": portalArchive._ref,\n    surveyMode, "surveyTargets": coalesce(surveyTargets[]._ref, []),\n    "controlActions": select(\n      kind == "control" && _id == coalesce($iconId, ^.startingIcon._ref) =>\n        controlActions[]{\n          label, description, response,\n          commands[]{\n            action, "targetId": target._ref,\n            "remoteDatastore": select(action == "read" =>\n              target->{\n                kind == "datastore" && archive._ref == $id && (!defined(decryptPassword) || decryptPassword == "") => {\n                  datastoreContent[_type != "image" || defined(asset->_id)], information\n                }\n              }\n            )\n          }\n        }\n    ),\n    "controlCommands": select(\n      kind == "control" && _id == coalesce($iconId, ^.startingIcon._ref) =>\n        controlCommands[]{\n          label, description, action, "targetId": target._ref,\n          "remoteDatastore": select(action == "read" =>\n            target->{\n              kind == "datastore" && archive._ref == $id && (!defined(decryptPassword) || decryptPassword == "") => {\n                datastoreContent[_type != "image" || defined(asset->_id)], information\n              }\n            }\n          )\n        }\n    ),\n    controlAction, "controlTargetId": controlTarget._ref,\n    "remoteDatastore": select(\n      kind == "control" && controlAction == "read" && _id == coalesce($iconId, ^.startingIcon._ref) =>\n        controlTarget->{\n          kind == "datastore" && archive._ref == $id && (!defined(decryptPassword) || decryptPassword == "") => {\n            datastoreContent[_type != "image" || defined(asset->_id)], information\n          }\n        }\n    ),\n    "encrypted": kind == "gate" || (kind in ["datastore", "survey"] && defined(decryptPassword) && decryptPassword != ""),\n    kind == "datastore" && _id == coalesce($iconId, ^.startingIcon._ref)\n      && ($decrypt || !defined(decryptPassword) || decryptPassword == "") => {\n      datastoreContent[_type != "image" || defined(asset->_id)], information\n    },\n    $decrypt && kind in ["gate", "datastore", "survey"] && _id == coalesce($iconId, ^.startingIcon._ref) => {\n      decryptPassword\n    }\n  }\n}': ArchiveQueryResult;
   }
 }
 // Lets @sanity/client releases that predate the global registry read it too

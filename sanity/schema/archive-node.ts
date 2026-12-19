@@ -1,4 +1,5 @@
 import { CircleIcon } from "@sanity/icons/Circle";
+import { ControlsIcon } from "@sanity/icons/Controls";
 import { DatabaseIcon } from "@sanity/icons/Database";
 import { DocumentTextIcon } from "@sanity/icons/DocumentText";
 import { EnterIcon } from "@sanity/icons/Enter";
@@ -12,6 +13,7 @@ import {
   getPublishedId,
   isReference,
 } from "sanity";
+import { controlFields } from "./icon-fields/control.ts";
 import { datastoreFields } from "./icon-fields/datastore.ts";
 import { iceTriggerField } from "./icon-fields/security.ts";
 import { surveyFields } from "./icon-fields/survey.ts";
@@ -23,6 +25,7 @@ export const iconTypes = [
   { title: "Security Node", value: "iceSpawner", icon: RhombusOutlineIcon },
   { title: "Portal", value: "portal", icon: EnterIcon },
   { title: "Survey", value: "survey", icon: MarkerIcon },
+  { title: "Control Node", value: "control", icon: ControlsIcon },
 ];
 
 export const archiveNode = defineType({
@@ -100,6 +103,7 @@ export const archiveNode = defineType({
         ),
     }),
     ...surveyFields,
+    ...controlFields,
     defineField({
       name: "decryptPassword",
       title: "Decrypt password",

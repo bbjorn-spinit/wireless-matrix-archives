@@ -14,7 +14,7 @@ Copy `.env.example` to `.env.local` and set both project ID variables to the sam
 
 For a hosted playtest, set `SANITY_PROJECT_ID` and `SANITY_DATASET=production` on the server. The game expects a public dataset for its unauthenticated reads. The built files in `dist/` also need the Node.js archive handler to serve the archive routes and handle in-game access codes.
 
-The app includes Sanity Studio at `/studio` in development and on Netlify. Set `SANITY_STUDIO_PROJECT_ID` and `SANITY_STUDIO_DATASET=production` for that build, and add the Netlify site origin to the Sanity project’s CORS origins with credentials enabled. Use the site origin without the `/studio` path.
+The app includes Sanity Studio at `/studio` in development and on Netlify. Set `SANITY_STUDIO_PROJECT_ID` and `SANITY_STUDIO_DATASET=production` for that build, and add the Netlify site origin to the Sanity project’s CORS origins with credentials enabled. Use the site origin without the `/studio` path. The public archive pages run in a Netlify Function. Set `VITE_SANITY_PROJECT_ID` and `VITE_SANITY_DATASET=production` for the function runtime so it reads the same published dataset as Studio.
 
 With `npm run dev` running, open Studio at `http://localhost:5173/studio`. Go to **Content → Archives** to create an archive with a slug. In **Starting icon**, select an existing icon from that archive or choose **Create new** to add one. For a brand-new archive and icon, publish the archive first, then the icon. Junctions, Datastores, and Gates can connect to other icons in the same archive. Enter each two-way connection once.
 

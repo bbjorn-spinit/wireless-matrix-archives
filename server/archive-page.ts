@@ -1,9 +1,7 @@
-import type { IncomingMessage } from 'node:http';
 import { toHTML, type PortableTextTypeComponent } from '@portabletext/to-html';
 import type { SanityClient } from '@sanity/client';
 import { createImageUrlBuilder } from '@sanity/image-url';
 import { defineQuery } from 'groq';
-import type { Connect } from 'vite';
 import type { ArchiveIndexQueryResult, ArchiveNode, ArchiveQueryResult } from '../sanity.types.ts';
 import { controlActions, controlArtwork } from '../src/archive/control/archive-control.ts';
 import { icePrograms } from '../src/archive/ice-combat/archive-ice-combat.ts';
@@ -86,6 +84,10 @@ const archiveQuery = defineQuery(`*[_type == "archive" && _id == $id][0] {
 }`);
 
 export const stylesPath = '/archives.css';
+export const archiveScripts = {
+  travel: '/assets/archive-travel.js',
+  options: '/assets/archive-options.js',
+};
 const entities: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
 function escapeHtml(value: string | null) {
@@ -577,44 +579,57 @@ function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, starti
   `, { script, overlay: `${playEntry ? renderArchiveEntry(archive.title ?? 'Archive') : ''}${renderArchiveExit()}${renderJackOutConfirmation()}${renderArchiveOptions()}` });
 }
 
-function cameFromLandingPage(request: IncomingMessage) {
-  const { referer, host } = request.headers;
-  if (request.headers['sec-fetch-mode'] !== 'navigate' || !referer || !URL.canParse(referer)) return false;
+type ArchiveRequest = Pick<Request, 'url' | 'method' | 'headers'> & { body: ReadableStream<Uint8Array> | null };
+
+function cameFromLandingPage(headers: Headers, url: URL) {
+  const referer = headers.get('referer');
+  if (headers.get('sec-fetch-mode') !== 'navigate' || !referer || !URL.canParse(referer)) return false;
   const source = new URL(referer);
-  return source.host === host && source.pathname === '/';
+  return source.host === url.host && source.pathname === '/';
 }
 
-async function readGamePassword(request: IncomingMessage) {
-  if (request.headers['content-type']?.split(';')[0] !== 'application/x-www-form-urlencoded') return null;
-  const chunks: Buffer[] = [];
+async function readGamePassword(request: ArchiveRequest) {
+  if (!request.body || request.headers.get('content-type')?.split(';')[0] !== 'application/x-www-form-urlencoded') return null;
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
   let length = 0;
-  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
-    length += chunk.length;
-    if (length > 4096) return null;
-    chunks.push(chunk);
+  let form = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > 4096) return null;
+      form += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
   }
-  const fields = new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
+  const fields = new URLSearchParams(form + decoder.decode());
   const password = fields.get('code') ?? fields.get('password');
   return password && password.length <= 128 ? password : null;
 }
 
-export function createArchiveHandler(client: SanityClient | null, script: string, { allowDebug = false, optionsScript }: { allowDebug?: boolean; optionsScript: string }): Connect.NextHandleFunction {
-  return async function archives(request, response, next) {
-    const url = new URL(request.url ?? '/', 'http://localhost');
+function redirect(location: string) {
+  return new Response(null, { status: 302, headers: { Location: location, 'Cache-Control': 'no-store' } });
+}
+
+export function createArchiveHandler(client: SanityClient | null, script: string, { allowDebug = false, optionsScript }: { allowDebug?: boolean; optionsScript: string }) {
+  return async function archives(request: ArchiveRequest): Promise<Response | undefined> {
+    const url = new URL(request.url);
     const segment = url.pathname.slice(1).replace(/\/$/, '');
     const slug = validateArchiveSlug(segment) === true ? segment : undefined;
-    if (!slug && url.pathname !== '/') return next();
+    if (!slug && url.pathname !== '/') return;
 
     const decrypt = request.method === 'POST' && Boolean(slug);
     if (request.method !== 'GET' && request.method !== 'HEAD' && !decrypt) {
-      response.writeHead(405, { Allow: slug ? 'GET, HEAD, POST' : 'GET, HEAD' }).end();
-      return;
+      return new Response(null, { status: 405, headers: { Allow: slug ? 'GET, HEAD, POST' : 'GET, HEAD' } });
     }
 
     const debug = allowDebug && url.searchParams.get('debug') === '1'
-      && /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(request.headers.host ?? '');
-    const traveling = request.method === 'GET' && request.headers['x-archive-travel'] === '1'
-      && request.headers['sec-fetch-mode'] !== 'navigate';
+      && /^(?:localhost|127\.0\.0\.1|\[::1\])$/i.test(url.hostname);
+    const traveling = request.method === 'GET' && request.headers.get('x-archive-travel') === '1'
+      && request.headers.get('sec-fetch-mode') !== 'navigate';
     const scrubIcon = !traveling && !debug && url.searchParams.has('icon');
     const scrubDebug = !debug && url.searchParams.has('debug');
     const direction = url.searchParams.get('dir');
@@ -626,19 +641,21 @@ export function createArchiveHandler(client: SanityClient | null, script: string
       if (scrubIcon) url.searchParams.delete('icon');
       if (scrubDebug) url.searchParams.delete('debug');
       if (scrubDirection) url.searchParams.delete('dir');
-      response.writeHead(302, { Location: url.pathname + url.search, 'Cache-Control': 'no-store' }).end();
-      return;
+      return redirect(url.pathname + url.search);
     }
 
     function send(status: number, body: string, contentType = 'text/html') {
-      response.writeHead(status, {
-        'Content-Type': `${contentType}; charset=utf-8`,
-        'Cache-Control': 'no-store',
-      }).end(request.method === 'HEAD' ? undefined : body);
+      return new Response(request.method === 'HEAD' || status === 204 ? null : body, {
+        status,
+        headers: {
+          'Content-Type': `${contentType}; charset=utf-8`,
+          'Cache-Control': 'no-store',
+        },
+      });
     }
 
     function showMessage(status: number, message: string, title = 'Archives') {
-      send(status, page(title, `
+      return send(status, page(title, `
         <div class="dungeon-heading"><h1>${escapeHtml(title)}</h1></div>
         <p>${message}</p>
       `));
@@ -671,8 +688,7 @@ export function createArchiveHandler(client: SanityClient | null, script: string
         if (duplicate || (archivesBySlug.get(match)?.length ?? 0) > 1) {
           return send(409, renderArchiveIndex(archivesBySlug, optionsScript, name, 'More than one archive matches. Check the name you were given.'));
         }
-        response.writeHead(302, { Location: `/${match}`, 'Cache-Control': 'no-store' }).end();
-        return;
+        return redirect(`/${match}`);
       }
 
       const [entry, duplicate] = archivesBySlug.get(slug) ?? [];
@@ -695,7 +711,7 @@ export function createArchiveHandler(client: SanityClient | null, script: string
           ? showMessage(404, 'This icon is not in the published archive.', title)
           : showMessage(409, 'Set a starting icon to enter this archive.', title);
       }
-      const approach = request.headers['x-archive-approach'];
+      const approach = request.headers.get('x-archive-approach');
       const images = createImageUrlBuilder(client);
       if (decrypt) {
         if (!icon.encrypted || !('decryptPassword' in icon) || password !== icon.decryptPassword) {
@@ -705,19 +721,18 @@ export function createArchiveHandler(client: SanityClient | null, script: string
           ? send(204, '', 'text/plain')
           : send(200, renderDatastoreContent(icon, images));
       }
-      const requestedHeading = traveling ? request.headers['x-archive-heading'] : undefined;
+      const requestedHeading = traveling ? request.headers.get('x-archive-heading') : undefined;
       const travelHeading = typeof requestedHeading === 'string' ? Number(requestedHeading) : NaN;
       const heading = Math.abs(travelHeading) <= Math.PI
         ? travelHeading
         : validDirection ? degrees * Math.PI / 180 : 0;
-      const approachId = typeof approach === 'string' ? approach : null;
       const path = `/${slug}`;
       const portalArchive = icon.kind === 'portal' && icon.portalArchiveId !== entry._id
         ? [...archivesBySlug].find(([, matches]) => matches.length === 1 && matches[0]._id === icon.portalArchiveId)
         : undefined;
       const portalPath = portalArchive ? `/${portalArchive[0]}${debug ? '?debug=1' : ''}` : undefined;
-      const playEntry = !selectedId && cameFromLandingPage(request);
-      return send(200, renderArchive(archive, icon, path, startingId, heading, approachId, script, images, playEntry, debug, portalPath));
+      const playEntry = !selectedId && cameFromLandingPage(request.headers, url);
+      return send(200, renderArchive(archive, icon, path, startingId, heading, approach, script, images, playEntry, debug, portalPath));
     } catch (error) {
       console.error('Archive page failed', error);
       return showMessage(503, 'The archives are temporarily unavailable.');

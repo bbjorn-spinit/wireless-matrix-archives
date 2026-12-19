@@ -1,11 +1,10 @@
-import { createClient } from '@sanity/client';
 import { defineConfig, loadEnv, type Connect } from 'vite';
-import { createArchiveHandler, stylesPath } from './server/archive-page.ts';
+import { createArchiveClient } from './server/archive-client.ts';
+import { archiveMiddleware } from './server/archive-middleware.ts';
+import { archiveScripts, createArchiveHandler, stylesPath } from './server/archive-page.ts';
 
 const travelEntry = 'src/archive/travel/archive-travel.ts';
-const builtTravelEntry = 'assets/archive-travel.js';
 const optionsEntry = 'src/archive/options/archive-options.ts';
-const builtOptionsEntry = 'assets/archive-options.js';
 const studioIndex = '/studio/index.html';
 
 const handleStudioRoute: Connect.NextHandleFunction = (request, _response, next) => {
@@ -19,15 +18,7 @@ const handleStudioRoute: Connect.NextHandleFunction = (request, _response, next)
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), ['SANITY_', 'VITE_SANITY_']);
-  const projectId = env.SANITY_PROJECT_ID || env.VITE_SANITY_PROJECT_ID;
-  const dataset = env.SANITY_DATASET || env.VITE_SANITY_DATASET;
-  const client = projectId && dataset ? createClient({
-    projectId,
-    dataset,
-    apiVersion: '2025-02-19',
-    perspective: 'published',
-    useCdn: false,
-  }) : null;
+  const client = createArchiveClient(env);
 
   return {
     define: {
@@ -40,7 +31,7 @@ export default defineConfig(({ mode }) => {
         output: {
           // Server-rendered pages link to the same CSS bundle as index.html.
           assetFileNames: (asset) => asset.names.includes('index.css') ? stylesPath.slice(1) : 'assets/[name]-[hash][extname]',
-          entryFileNames: (chunk) => ({ 'archive-travel': builtTravelEntry, 'archive-options': builtOptionsEntry }[chunk.name] ?? 'assets/[name]-[hash].js'),
+          entryFileNames: (chunk) => ({ 'archive-travel': archiveScripts.travel.slice(1), 'archive-options': archiveScripts.options.slice(1) }[chunk.name] ?? 'assets/[name]-[hash].js'),
         },
       },
     },
@@ -55,11 +46,11 @@ export default defineConfig(({ mode }) => {
           }
           next();
         });
-        server.middlewares.use(createArchiveHandler(client, `/${travelEntry}`, { allowDebug: true, optionsScript: `/${optionsEntry}` }));
+        server.middlewares.use(archiveMiddleware(createArchiveHandler(client, `/${travelEntry}`, { allowDebug: true, optionsScript: `/${optionsEntry}` })));
       },
       configurePreviewServer(server) {
         server.middlewares.use(handleStudioRoute);
-        server.middlewares.use(createArchiveHandler(client, `/${builtTravelEntry}`, { optionsScript: `/${builtOptionsEntry}` }));
+        server.middlewares.use(archiveMiddleware(createArchiveHandler(client, archiveScripts.travel, { optionsScript: archiveScripts.options })));
       },
     }],
   };

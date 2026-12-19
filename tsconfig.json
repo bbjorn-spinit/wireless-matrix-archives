@@ -10,5 +10,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["*.ts", "sanity/**/*.ts", "server/**/*.ts", "src/**/*.ts"]
+  "include": ["*.ts", "netlify/**/*.ts", "sanity/**/*.ts", "server/**/*.ts", "src/**/*.ts"]
 }

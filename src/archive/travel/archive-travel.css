@@ -51,6 +51,9 @@
 
 .graph-floor { pointer-events: none; }
 
+/* Keep the world's depth layers below the HUD and transition overlays. */
+.graph-world { z-index: 1; }
+
 .graph-position, .graph-connection {
   position: absolute;
   display: var(--in-view, block);
@@ -62,13 +65,12 @@
   --icon-size: 3.65rem;
   --pad-height: 0.65rem;
   --graph-position-color: var(--blue);
-  z-index: 1;
+  z-index: calc(2 * var(--icon-layer, 1));
   color: var(--graph-position-color);
 }
 
 .graph-position--current {
   --graph-position-color: var(--pink);
-  z-index: 2;
 }
 .graph-position--distant { --graph-position-color: var(--purple); }
 

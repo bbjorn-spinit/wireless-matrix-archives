@@ -23,6 +23,7 @@ export type IceUnit = {
 export type IceNetwork = Map<string, IceNode>;
 type GateAccess = (id: string) => boolean;
 type IceTurn = { player: string; icon: string; event: 'arrival' | 'interaction' };
+export type IceAlert = Pick<IceTurn, 'icon' | 'event'>;
 
 export function readIceNetwork(graph: HTMLElement): IceNetwork {
   if (!graph.dataset.iceNetwork) return new Map();
@@ -87,6 +88,7 @@ export function advanceIce(
 }
 
 const markersByGraph = new WeakMap<HTMLElement, Map<string, HTMLElement>>();
+const pursuitLabel = 'I.C.E. PURSUIT';
 
 export function drawIce(
   graph: HTMLElement, network: IceNetwork, units: IceUnit[], camera: ArchiveCamera,
@@ -144,7 +146,28 @@ export function drawIce(
 
 export function animateIceDetection(graph: HTMLElement, spawners: string[]) {
   const markers = markersByGraph.get(graph);
-  for (const id of spawners) markers?.get(id)?.classList.add('graph-ice--detecting');
+  let firstDetection: HTMLElement | undefined;
+  for (const id of spawners) {
+    const marker = markers?.get(id);
+    if (!marker || marker.classList.contains('graph-ice--detecting')) continue;
+    marker.classList.add('graph-ice--detecting');
+    firstDetection ??= marker;
+  }
+
+  const status = graph.querySelector('.graph-ice-status');
+  if (!firstDetection || !status || status.classList.contains('graph-ice-status--pursuit') || !allowMotion()) return;
+  const marker = firstDetection;
+  const colorChange = marker.getAnimations().find(animation =>
+    'animationName' in animation && animation.animationName === 'ice-alert-color',
+  );
+  if (!colorChange) return;
+
+  marker.setAttribute('data-ice-alert-pending', '');
+  const revealPursuit = () => {
+    marker.removeAttribute('data-ice-alert-pending');
+    if (status.classList.contains('graph-ice-status--pursuit')) status.textContent = pursuitLabel;
+  };
+  void colorChange.finished.then(revealPursuit, revealPursuit);
 }
 
 export function readWatchEyeColors(graph: HTMLElement) {
@@ -187,6 +210,22 @@ function liftWatchEye(eye: HTMLElement, from: DOMRect) {
   ], { duration: 360, easing: 'ease-out' });
 }
 
+function holdActionDuringAlert(button: HTMLButtonElement, eye: HTMLElement) {
+  if (!allowMotion() || button.disabled || eye.checkVisibility?.() === false) return;
+
+  button.disabled = true;
+  button.setAttribute('data-ice-alert-wait', '');
+  const release = (event: AnimationEvent) => {
+    if (event.animationName !== 'ice-eye-exclamation') return;
+    button.disabled = false;
+    button.removeAttribute('data-ice-alert-wait');
+    eye.removeEventListener('animationend', release);
+    eye.removeEventListener('animationcancel', release);
+  };
+  eye.addEventListener('animationend', release);
+  eye.addEventListener('animationcancel', release);
+}
+
 export function activeWatchRules(network: IceNetwork, units: IceUnit[]) {
   return units
     .filter(({ status }) => status !== 'pursuing')
@@ -195,8 +234,9 @@ export function activeWatchRules(network: IceNetwork, units: IceUnit[]) {
 
 export function showIceIntent(
   graph: HTMLElement, network: IceNetwork, units: IceUnit[], player: string, gateOpen: GateAccess,
-  alertedIcon: string | undefined, showContained: boolean, buttonEyeOrigin?: DOMRect,
+  alert: IceAlert | undefined, showContained: boolean, buttonEyeOrigin?: DOMRect,
 ) {
+  const status = graph.querySelector('.graph-ice-status');
   const rules = activeWatchRules(network, units);
   const arrivals = new Set(rules.filter(({ arrival }) => arrival > 0).map(({ id }) => id));
   const interactions = new Set(rules.filter(({ interaction }) => interaction > 0).map(({ id }) => id));
@@ -204,7 +244,9 @@ export function showIceIntent(
     const id = icon.dataset.icon ?? '';
     const onArrival = arrivals.has(id);
     const onInteraction = interactions.has(id);
-    const alerted = alertedIcon !== undefined && id === alertedIcon;
+    const alerted = alert?.icon === id;
+    const newAlert = alerted && !icon.hasAttribute('data-ice-watch-alert');
+    const arrivalAlert = newAlert && alert.event === 'arrival' && id === player;
     const eyeOrigin = alerted && !icon.matches('[data-ice-watch-alert], [data-ice-watch-arrival]')
       ? buttonEyeOrigin ?? readButtonEyePosition(icon) : undefined;
     const label = icon.querySelector('.graph-label');
@@ -226,7 +268,8 @@ export function showIceIntent(
     else if (onInteraction) icon.setAttribute('aria-description', 'Interactions watched by I.C.E.');
     else icon.removeAttribute('aria-description');
 
-    const action = icon.querySelector('.graph-enter, .graph-gate-lock');
+    const action = icon.querySelector<HTMLButtonElement>('.graph-enter, .graph-gate-lock');
+    if (arrivalAlert && action && eye) holdActionDuringAlert(action, eye);
     if (onInteraction) action?.setAttribute('aria-description', 'Watched by I.C.E.');
     else action?.removeAttribute('aria-description');
   }
@@ -239,12 +282,13 @@ export function showIceIntent(
       b !== undefined && a !== b && ((a === from && b === to) || (a === to && b === from)),
     ));
   }
-  const status = graph.querySelector('.graph-ice-status');
-  const label = routes.length ? 'I.C.E. PURSUIT' : showContained ? 'I.C.E. CONTAINED' : '';
   if (status) {
+    const pursuing = routes.length > 0;
+    const pendingAlert = graph.querySelector('[data-ice-alert-pending]');
+    const label = pursuing ? (pendingAlert ? '' : pursuitLabel) : showContained ? 'I.C.E. CONTAINED' : '';
     if (status.textContent !== label) status.textContent = label;
-    status.classList.toggle('graph-ice-status--pursuit', routes.length > 0);
-    status.classList.toggle('graph-ice-status--alerted', routes.length > 0 && alertedIcon !== undefined);
+    status.classList.toggle('graph-ice-status--pursuit', pursuing);
+    status.classList.toggle('graph-ice-status--alerted', pursuing && alert !== undefined);
   }
   showSecurityTallies(graph, network, units);
 }

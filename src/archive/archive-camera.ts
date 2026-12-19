@@ -165,6 +165,7 @@ export function iconProperties(icon: ProjectedIcon) {
     ...pointProperties(icon.point),
     '--icon-lift': `${icon.lift}cqmin`,
     '--icon-scale': String(icon.scale),
+    '--icon-layer': String(Math.max(1, Math.round(icon.scale * 1000))),
     '--in-view': icon.visible ? 'block' : 'none',
   };
 }

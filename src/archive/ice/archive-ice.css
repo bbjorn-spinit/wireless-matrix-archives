@@ -3,7 +3,8 @@
   --ice-tier-scale: 1;
   /* Visibility culling keeps the detection animation running offscreen. */
   display: block;
-  z-index: 3;
+  /* Keep the sprite in front of its own node when they share a depth. */
+  z-index: calc(2 * var(--icon-layer, 1) + 1);
   color: var(--ice-idle);
   pointer-events: none;
 }

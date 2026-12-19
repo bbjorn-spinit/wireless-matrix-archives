@@ -1,3 +1,27 @@
+.archive-graph:has(.graph-ice-hud)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  box-shadow: inset 0 0 3rem 0.3rem color-mix(in srgb, var(--ice-alert) 24%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 350ms ease;
+}
+
+.archive-page--immersive:has(.graph-ice-hud) > .dungeon-heading {
+  transition: background-color 350ms ease, box-shadow 350ms ease;
+}
+
+.archive-page--immersive:has(.archive-graph:not([data-descending]) .graph-ice-status--pursuit):not(:has(.graph-portal-jump--arrival, [data-ice-alert-pending])) {
+  > .archive-graph::after { opacity: 1; }
+
+  > .dungeon-heading {
+    background-color: color-mix(in srgb, #100a22, var(--ice-alert) 14%);
+    box-shadow: inset 0 -1px color-mix(in srgb, var(--ice-alert) 40%, transparent);
+  }
+}
+
 .graph-ice-hud {
   position: absolute;
   z-index: 4;
@@ -70,13 +94,13 @@
   white-space: nowrap;
 }
 
-.graph-ice-status.graph-ice-status--pursuit {
+.graph-ice-status--pursuit:not(:empty) {
   border-color: var(--ice-alert);
   background: #210c21;
   color: #ff8eac;
 }
 
-.graph-ice-status--alerted {
+.graph-ice-status--alerted:not(:empty) {
   animation: ice-status-alert 800ms ease-in-out 2;
 }
 

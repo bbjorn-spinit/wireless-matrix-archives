@@ -19,7 +19,7 @@ import { portalArtwork, portalThroatFraction, watchArchivePortals } from '../por
 import { controlArtwork } from '../control/archive-control.ts';
 import { fightWhiteIce } from '../ice-combat/archive-ice-combat.ts';
 import { bindSurveyPanAndZoom, readSurveyNetwork, scanSurvey, surveyArtwork, surveyEdges, type SurveyIcon } from '../survey/archive-survey.ts';
-import { activeWatchRules, advanceIce, animateIceDetection, drawIce, readButtonEyePosition, readIceNetwork, readWatchEyeColors, restoreWatchEyeColors, showIceIntent, spawnIce, type IceNetwork, type IceUnit } from '../ice/archive-ice.ts';
+import { activeWatchRules, advanceIce, animateIceDetection, drawIce, readButtonEyePosition, readIceNetwork, readWatchEyeColors, restoreWatchEyeColors, showIceIntent, spawnIce, type IceAlert, type IceNetwork, type IceUnit } from '../ice/archive-ice.ts';
 
 const travelDuration = 520;
 const smoothTravelDuration = 820;
@@ -44,7 +44,7 @@ let iceNetwork: IceNetwork = new Map();
 let iceUnits: IceUnit[] = [];
 let iceIntercepted = false;
 let detectingIce: string[] = [];
-let alertedIcon: string | undefined;
+let iceAlert: IceAlert | undefined;
 let containmentNotice: ReturnType<typeof setTimeout> | undefined;
 let encounter: Promise<boolean> | undefined;
 const playerLockedGates = new Set<string>();
@@ -160,16 +160,16 @@ function showExploredIcons(graph: HTMLElement, camera: ArchiveCamera, overhead =
 
 function previewIceRoute(graph: HTMLElement, buttonEyeOrigin?: DOMRect) {
   const player = graph.querySelector<HTMLElement>('.graph-position--current')?.dataset.icon;
-  if (player) showIceIntent(graph, iceNetwork, iceUnits, player, gateOpenForIce, alertedIcon, containmentNotice !== undefined, buttonEyeOrigin);
+  if (player) showIceIntent(graph, iceNetwork, iceUnits, player, gateOpenForIce, iceAlert, containmentNotice !== undefined, buttonEyeOrigin);
 }
 
-function commitIceTurn(next: IceUnit[], icon: string, moved: boolean) {
+function commitIceTurn(next: IceUnit[], { icon, event }: IceAlert) {
   const newlyAlerted = next.filter((unit, index) =>
     unit.status === 'pursuing' && iceUnits[index].status !== 'pursuing',
   ).map(({ spawner }) => spawner);
-  if (moved || newlyAlerted.length) {
+  if (event === 'arrival' || newlyAlerted.length) {
     detectingIce = newlyAlerted;
-    alertedIcon = newlyAlerted.length ? icon : undefined;
+    iceAlert = newlyAlerted.length ? { icon, event } : undefined;
   }
   if (next.some((unit, index) => unit.status === 'contained' && iceUnits[index].status === 'pursuing')
     && !next.some(({ status }) => status === 'pursuing')) {
@@ -199,7 +199,7 @@ function forceJackOut(interceptor: 'black' | 'white') {
 function removeIce(graph: HTMLElement, spawner: string) {
   iceUnits = iceUnits.filter((unit) => unit.spawner !== spawner);
   detectingIce = detectingIce.filter((id) => id !== spawner);
-  if (!detectingIce.length) alertedIcon = undefined;
+  if (!detectingIce.length) iceAlert = undefined;
   drawIce(graph, iceNetwork, iceUnits, renderedCameras.get(graph) ?? getCamera(graph));
   previewIceRoute(graph);
 }
@@ -365,14 +365,14 @@ async function takeIceAction(graph: HTMLElement, icon?: string, buttonEyeOrigin?
     pending = controller;
     try {
       const animation = animateCamera(graph, travelDuration, controller.signal, () => camera, nextIce);
-      commitIceTurn(nextIce, target, false);
+      commitIceTurn(nextIce, turn);
       await animation;
       if (controller.signal.aborted) return false;
     } finally {
       if (pending === controller) pending = undefined;
     }
   } else {
-    commitIceTurn(nextIce, target, false);
+    commitIceTurn(nextIce, turn);
   }
 
   drawIce(graph, iceNetwork, iceUnits, camera);
@@ -1039,7 +1039,7 @@ async function travel(url: string, mode: 'push' | 'pop', target?: HTMLElement) {
     if (gateDepartureId && nextId !== gateDepartureId) {
       gateDepartureId = undefined;
     }
-    if (arrival) commitIceTurn(nextIce, arrival.icon, true);
+    if (arrival) commitIceTurn(nextIce, arrival);
     if (unlockedIcons.size || gateDepartureId) updateIconAccess(nextPage);
     const eyeColors = animateTravel ? readWatchEyeColors(graph) : undefined;
     page.replaceWith(nextPage);
@@ -1147,7 +1147,7 @@ function initializeArchive(graph: HTMLElement) {
   gateDepartureId = undefined;
   iceIntercepted = false;
   detectingIce = [];
-  alertedIcon = undefined;
+  iceAlert = undefined;
   clearTimeout(containmentNotice);
   containmentNotice = undefined;
 
@@ -1156,7 +1156,7 @@ function initializeArchive(graph: HTMLElement) {
   const startingId = graph.querySelector<HTMLElement>('.graph-position--current')?.dataset.icon;
   if (startingId) {
     const turn = { player: startingId, icon: startingId, event: 'arrival' } as const;
-    commitIceTurn(advanceIce(iceNetwork, iceUnits, turn, gateOpenForIce, playerLockedGates), startingId, true);
+    commitIceTurn(advanceIce(iceNetwork, iceUnits, turn, gateOpenForIce, playerLockedGates), turn);
   }
   observeGraph(graph);
   return startingId;
@@ -1166,12 +1166,16 @@ async function startArchive() {
   const graph = document.querySelector<HTMLElement>(graphSelector);
   if (!graph) return;
 
-  history.replaceState({ archiveTravel: archiveRun }, '');
-  const startingId = initializeArchive(graph);
-  if (startingId && interceptingIce(startingId).length) {
-    await checkIceIntercept(graph, startingId);
-  } else {
+  const page = graph.closest('main');
+  try {
+    history.replaceState({ archiveTravel: archiveRun }, '');
+    const startingId = initializeArchive(graph);
+    if (startingId && interceptingIce(startingId).length) {
+      return checkIceIntercept(graph, startingId);
+    }
     playArchiveEntry();
+  } finally {
+    page?.removeAttribute('data-archive-entry-pending');
   }
 }
 document.addEventListener('archive-motion-change', () => {

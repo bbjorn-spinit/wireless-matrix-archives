@@ -114,8 +114,9 @@ function renderDatastoreContent(icon: ArchiveIcon | DatastoreContent, images: Im
   return toHTML(icon.datastoreContent, { components: { types: { image } } });
 }
 
-function page(title: string, content: string, { script, overlay = '', terminal = false }: {
+function page(title: string, content: string, { script, entry = '', overlay = '', terminal = false }: {
   script?: string;
+  entry?: string;
   overlay?: string;
   terminal?: boolean;
 } = {}) {
@@ -131,9 +132,9 @@ function page(title: string, content: string, { script, overlay = '', terminal =
 </head>
 <body>
   ${script || terminal ? '' : '<header><a href="/">Wireless Matrix Archives</a></header>'}
-  <main class="archive-page${layout}">${content}</main>
-  ${overlay}
-  ${script ? `<script type="module" src="${escapeHtml(script)}"></script>` : ''}
+  <main class="archive-page${layout}"${entry ? ' data-archive-entry-pending' : ''}>${content}</main>
+  ${entry}${overlay}
+  ${script ? `<script type="module" src="${escapeHtml(script)}"${entry ? ` onerror="document.querySelector('[data-archive-entry-pending]')?.removeAttribute('data-archive-entry-pending')"` : ''}></script>` : ''}
 </body>
 </html>`;
 }
@@ -576,7 +577,11 @@ function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, starti
         </form>
         <div class="icon-information">${icon.encrypted ? '' : renderDatastoreContent(icon, images)}</div>
       </dialog>` : ''}
-  `, { script, overlay: `${playEntry ? renderArchiveEntry(archive.title ?? 'Archive') : ''}${renderArchiveExit()}${renderJackOutConfirmation()}${renderArchiveOptions()}` });
+  `, {
+    script,
+    entry: playEntry ? renderArchiveEntry(archive.title ?? 'Archive') : '',
+    overlay: `${renderArchiveExit()}${renderJackOutConfirmation()}${renderArchiveOptions()}`,
+  });
 }
 
 type ArchiveRequest = Pick<Request, 'url' | 'method' | 'headers'> & { body: ReadableStream<Uint8Array> | null };

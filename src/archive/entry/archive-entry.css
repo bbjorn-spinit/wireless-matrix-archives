@@ -1,3 +1,11 @@
+@media (scripting: enabled) {
+  /* The server can paint the graph before the travel module opens the boot dialog. */
+  [data-archive-entry-pending] {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
 .archive-entry-terminal {
   position: absolute;
   inset: 0;

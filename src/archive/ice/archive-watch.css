@@ -171,3 +171,6 @@
   28%, 42% { background-position: calc(50% - 0.07em) calc(50% + 0.07em); }
   67%, 79% { background-position: calc(50% + 0.07em) calc(50% - 0.07em); }
 }
+
+.graph-enter[data-ice-alert-wait] { cursor: wait; }
+.graph-enter[data-ice-alert-wait] .graph-enter-action { opacity: 0.5; }

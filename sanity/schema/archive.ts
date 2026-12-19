@@ -1,4 +1,5 @@
 import { ArchiveIcon } from "@sanity/icons/Archive";
+import { Checkbox } from "@sanity/ui";
 import { createElement } from "react";
 import {
   defineField,
@@ -18,12 +19,11 @@ function ArchiveVisibilityCheckbox({
   elementProps,
   onChange,
 }: StringInputProps) {
-  return createElement("input", {
+  return createElement(Checkbox, {
     ...elementProps,
-    type: "checkbox",
     value: "private",
     checked: value === "private",
-    disabled: readOnly,
+    readOnly,
     onChange: (event) =>
       onChange(set(event.currentTarget.checked ? "private" : "public")),
   });

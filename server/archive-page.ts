@@ -7,6 +7,7 @@ import { controlActions, controlArtwork } from '../src/archive/control/archive-c
 import { icePrograms } from '../src/archive/ice-combat/archive-ice-combat.ts';
 import { portalArtwork, projectPortal } from '../src/archive/portal/archive-portal.ts';
 import { surveyArtwork } from '../src/archive/survey/archive-survey.ts';
+import { archiveColorFields, archiveColorPattern, resolveArchiveTheme } from '../src/archive/archive-theme.ts';
 import { toArchiveSlug, validateArchiveSlug } from '../src/archive/archive-slug.ts';
 import { connectionProperties, iconProperties, projectIcon, type GraphPoint, type ProjectedIcon } from '../src/archive/archive-camera.ts';
 import { projectArchive } from './archive-graph.ts';
@@ -24,7 +25,7 @@ type DatastoreContent = {
 const archiveIndexQuery = defineQuery(`*[_type == "archive" && defined(title)] | order(title asc) {_id, title, "slug": slug.current, visibility}`);
 
 const archiveQuery = defineQuery(`*[_type == "archive" && _id == $id][0] {
-  title,
+  title, theme, customPalette,
   "startingIcon": startingIcon._ref,
   "icons": *[_type == "archiveNode" && archive._ref == ^._id] | order(title asc) {
     _id, title, kind, "connections": coalesce(connections[]._ref, []),
@@ -114,15 +115,23 @@ function renderDatastoreContent(icon: ArchiveIcon | DatastoreContent, images: Im
   return toHTML(icon.datastoreContent, { components: { types: { image } } });
 }
 
-function page(title: string, content: string, { script, entry = '', overlay = '', terminal = false }: {
+function page(title: string, content: string, { script, entry = '', overlay = '', terminal = false, theme, customPalette }: {
   script?: string;
   entry?: string;
   overlay?: string;
   terminal?: boolean;
+  theme?: ReturnType<typeof resolveArchiveTheme>;
+  customPalette?: Archive["customPalette"];
 } = {}) {
   const layout = terminal ? ' archive-page--terminal' : script ? ' archive-page--immersive' : '';
+  const paletteStyle = theme === 'custom' && customPalette
+    ? archiveColorFields.flatMap(({ name, variable }) => {
+        const color = customPalette[name];
+        return typeof color === 'string' && archiveColorPattern.test(color) ? [`${variable}: ${color}`] : [];
+      }).join('; ')
+    : '';
   return `<!doctype html>
-<html lang="en">
+<html lang="en"${theme ? ` data-archive-theme="${theme}"` : ''}${paletteStyle ? ` style="${paletteStyle}"` : ''}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -579,6 +588,8 @@ function renderArchive(archive: Archive, icon: ArchiveIcon, path: string, starti
       </dialog>` : ''}
   `, {
     script,
+    theme: resolveArchiveTheme(archive.theme),
+    customPalette: archive.customPalette,
     entry: playEntry ? renderArchiveEntry(archive.title ?? 'Archive') : '',
     overlay: `${renderArchiveExit()}${renderJackOutConfirmation()}${renderArchiveOptions()}`,
   });

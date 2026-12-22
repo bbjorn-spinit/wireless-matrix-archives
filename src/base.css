@@ -3,36 +3,31 @@
   font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
   font-synthesis: none;
   background: #080612;
-  color: #e9e9ff;
-  --surface: #0e0920;
-  --blue: #6ae4ff;
-  --pink: #ff6adf;
+  color: var(--archive-text);
   --ice-alert: #ff477a;
-  --purple: #a68aff;
-  --muted: #beb3de;
 }
 
 * { box-sizing: border-box; }
 body { margin: 0; }
 a { color: inherit; }
-:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
+:focus-visible { outline: 2px solid var(--archive-path); outline-offset: 4px; }
 
 header {
   padding: 1rem clamp(1.25rem, 6vw, 5rem);
   border-bottom: 1px solid #a68aff45;
   background: #100a22;
-  color: var(--purple);
+  color: var(--archive-distant);
   font-size: 0.78rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
 header a { text-decoration: none; }
-header a:hover { color: var(--blue); }
+header a:hover { color: var(--archive-path); }
 main { width: min(74rem, calc(100% - 2.5rem)); margin: 0 auto; }
 
 h1, h2, h3, p { margin: 0; }
-p { color: var(--muted); line-height: 1.65; }
+p { color: var(--archive-muted); line-height: 1.65; }
 
 .dungeon-heading {
   display: flex;
@@ -43,7 +38,7 @@ p { color: var(--muted); line-height: 1.65; }
 }
 
 .dungeon-heading h1 {
-  color: var(--blue);
+  color: var(--archive-path);
   font-size: clamp(1.25rem, 4vw, 2rem);
   letter-spacing: 0.12em;
   text-transform: uppercase;

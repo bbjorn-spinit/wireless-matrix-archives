@@ -15,8 +15,8 @@
   padding-inline: max(1.5rem, calc((100% - 38rem) / 2));
   background:
     repeating-linear-gradient(0deg, #0004 0 1px, transparent 1px 4px),
-    radial-gradient(ellipse at center, #24133d, #090616 75%);
-  text-shadow: 0 0 0.9rem #6ae4ff66;
+    radial-gradient(ellipse at center, color-mix(in srgb, var(--archive-void), var(--archive-ambient) 25%), var(--archive-void) 75%);
+  text-shadow: 0 0 0.9rem color-mix(in srgb, var(--archive-path) 40%, transparent);
   transition: opacity 520ms ease-in-out, scale 520ms ease-in-out, filter 520ms ease-in-out;
 }
 
@@ -39,11 +39,11 @@
 .archive-entry-terminal .archive-entry-command {
   display: block;
   margin-block-end: 0.55rem;
-  color: var(--pink);
-  text-shadow: 0 0 0.9rem #ff6adf70;
+  color: var(--archive-current);
+  text-shadow: 0 0 0.9rem color-mix(in srgb, var(--archive-current) 44%, transparent);
 }
 
-.archive-entry-terminal p span { color: var(--purple); }
+.archive-entry-terminal p span { color: var(--archive-distant); }
 .archive-entry-terminal p strong { font-weight: 500; }
 .archive-entry-terminal p:nth-child(n+2) { animation: archive-boot-line 140ms ease-out var(--boot-delay) both; }
 .archive-entry-terminal p:nth-child(2) { --boot-delay: 800ms; }
@@ -64,7 +64,7 @@
 
 .archive-entry-progress > span {
   aspect-ratio: 1;
-  background: var(--pink);
+  background: var(--archive-current);
   opacity: 0.2;
 }
 

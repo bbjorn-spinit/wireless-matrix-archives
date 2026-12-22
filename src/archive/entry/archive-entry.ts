@@ -1,3 +1,4 @@
+import { readArchiveColors } from '../archive-theme.ts';
 import { allowCinematics, useSmoothTravel } from '../options/archive-motion.ts';
 const bootDuration = 12200;
 const progressStart = 800;
@@ -6,11 +7,11 @@ const progressFadeDuration = 360;
 const jumpDuration = 1500;
 const revealDuration = 650;
 
-const starColors = ['#b2f6ff', '#d2bcff', '#ef92f4'];
-
 export function createJumpRenderer(canvas: HTMLCanvasElement, initialTwist = 0) {
   const context = canvas.getContext('2d');
   if (!context) return;
+
+  const starColors = readArchiveColors(canvas, ['--archive-jump-star-one', '--archive-jump-star-two', '--archive-jump-star-three']);
 
   const stars = Array.from({ length: 160 }, (_, index) => {
     const angle = Math.random() * Math.PI * 2;

@@ -1,5 +1,6 @@
 /* Shared styles come first. The survey view overrides the normal graph styles. */
 @import "./base.css";
+@import "./archive/archive-theme.css";
 @import "../server/archive-landing.css";
 @import "./archive/options/archive-options.css";
 @import "./archive/archive-transition.css";

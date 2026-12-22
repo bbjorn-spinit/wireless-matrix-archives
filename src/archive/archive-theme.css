@@ -1,0 +1,89 @@
+:root {
+  --archive-path: #6ae4ff;
+  --archive-path-start: #737cff;
+  --archive-current: #ff6adf;
+  --archive-distant: #a68aff;
+  --archive-ambient: #7135ad;
+}
+
+:root[data-archive-theme="renraku-red"] {
+  --archive-path: #ff5656;
+  --archive-path-start: #bc2639;
+  --archive-current: #ffbac2;
+  --archive-distant: #b98d98;
+  --archive-ambient: #9e1230;
+}
+
+:root[data-archive-theme="shadowland-blue"] {
+  --archive-path: #739bff;
+  --archive-path-start: #365bc4;
+  --archive-current: #bbceff;
+  --archive-distant: #8498cc;
+  --archive-ambient: #243f8f;
+}
+
+:root[data-archive-theme="winternight-ice"] {
+  --archive-path: #9ee5ff;
+  --archive-path-start: #63b6ef;
+  --archive-current: #f1fbff;
+  --archive-distant: #a1cee6;
+  --archive-ambient: #5599cb;
+}
+
+:root[data-archive-theme="emerald-city-green"] {
+  --archive-path: #39e380;
+  --archive-path-start: #159653;
+  --archive-current: #67ff9e;
+  --archive-distant: #6ea88b;
+  --archive-ambient: #127341;
+}
+
+:root[data-archive-theme="saeder-krupp-gold"] {
+  --archive-path: #8eb6d9;
+  --archive-path-start: #527b9f;
+  --archive-current: #ffce75;
+  --archive-distant: #a4afbd;
+  --archive-ambient: #8e632a;
+}
+
+:root[data-archive-theme="tir-tairngire"] {
+  --archive-path: #ffea7f;
+  --archive-path-start: #d3c36c;
+  --archive-current: #ffffff;
+  --archive-distant: #bfb16d;
+  --archive-ambient: #2f8770;
+}
+
+:root[data-archive-theme="aztechnology-sunset"] {
+  --archive-path: #d99a72;
+  --archive-path-start: #a46142;
+  --archive-current: #fffaf3;
+  --archive-distant: #e77e7d;
+  --archive-ambient: #962e39;
+}
+
+/* Each preset supplies five colors. The scene and interface share these mixes. */
+:root {
+  --archive-void: color-mix(in srgb, black, var(--archive-ambient) 10%);
+  --archive-horizon: color-mix(in srgb, var(--archive-void), var(--archive-ambient) 20%);
+  --archive-floor: color-mix(in srgb, var(--archive-void), var(--archive-ambient) 4%);
+  --archive-menu: color-mix(in srgb, var(--archive-void), var(--archive-distant) 8%);
+  --archive-surface: color-mix(in srgb, var(--archive-void), var(--archive-distant) 6%);
+  --archive-text: color-mix(in srgb, color-mix(in srgb, var(--archive-path), var(--archive-distant)) 48%, white);
+  --archive-muted: color-mix(in srgb, var(--archive-distant) 66%, white);
+  --archive-grid: color-mix(in srgb, var(--archive-ambient), var(--archive-distant));
+  --archive-grid-overhead: color-mix(in srgb, var(--archive-grid) 30%, transparent);
+  --archive-grid-near: color-mix(in srgb, var(--archive-grid) 57%, transparent);
+  --archive-grid-mid: color-mix(in srgb, var(--archive-grid) 40%, transparent);
+  --archive-grid-far: color-mix(in srgb, var(--archive-grid) 3%, transparent);
+  --archive-jump-core: color-mix(in srgb, var(--archive-horizon), var(--archive-distant) 24%);
+  --archive-jump-star-one: color-mix(in srgb, var(--archive-path) 55%, white);
+  --archive-jump-star-two: color-mix(in srgb, var(--archive-distant) 62%, white);
+  --archive-jump-star-three: color-mix(in srgb, var(--archive-current) 75%, white);
+  --archive-jump-glow: color-mix(in srgb, var(--archive-jump-star-one) 73%, transparent);
+  --archive-jump-halo: color-mix(in srgb, var(--archive-distant) 33%, transparent);
+}
+
+:root[data-archive-theme] {
+  background: var(--archive-void);
+}

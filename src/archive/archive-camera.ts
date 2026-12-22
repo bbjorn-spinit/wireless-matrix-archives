@@ -1,3 +1,5 @@
+import { readArchiveColors } from './archive-theme.ts';
+
 export type GraphPoint = { x: number; y: number };
 
 export type ArchiveCamera = {
@@ -182,12 +184,15 @@ export function connectionProperties(from: ProjectedIcon, to: ProjectedIcon) {
   };
 }
 
+const gridColors = new WeakMap<HTMLCanvasElement, string[]>();
+
 function drawOverheadGrid(
   context: CanvasRenderingContext2D,
   camera: ArchiveCamera,
   width: number,
   height: number,
   unit: number,
+  color: string,
 ) {
   const pixelsPerWorldUnit = unit * lens / (eyeHeight + (camera.rise ?? 0));
   const fineSpacing = pixelsPerWorldUnit * 0.4;
@@ -202,7 +207,7 @@ function drawOverheadGrid(
   const firstX = wrap(width / 2 + anchor.x * unit);
   const firstY = wrap(height * skyCenter + anchor.y * unit);
 
-  context.strokeStyle = '#8261f24d';
+  context.strokeStyle = color;
   context.lineWidth = 0.85;
   context.beginPath();
   for (let x = firstX; x <= width; x += spacing) {
@@ -233,11 +238,19 @@ export function drawArchiveGrid(canvas: HTMLCanvasElement, camera: ArchiveCamera
   context.clearRect(0, 0, width, height);
 
   const unit = Math.min(width, height) / 100;
+  let colors = gridColors.get(canvas);
+  if (!colors) {
+    colors = readArchiveColors(canvas, [
+      '--archive-grid-overhead', '--archive-grid-far', '--archive-grid-mid', '--archive-grid-near',
+    ]);
+    gridColors.set(canvas, colors);
+  }
+  const [overheadColor, farColor, midColor, nearColor] = colors;
   const angle = pitch + (camera.tilt ?? 0);
   const overhead = survey ? Math.max(0, Math.min(1, (angle - 1.43) / (Math.PI / 2 - 1.43))) : 0;
   if (overhead > 0) {
     context.globalAlpha = overhead;
-    drawOverheadGrid(context, camera, width, height, unit);
+    drawOverheadGrid(context, camera, width, height, unit, overheadColor);
     context.globalAlpha = 1;
     if (overhead === 1) return;
   }
@@ -250,9 +263,9 @@ export function drawArchiveGrid(canvas: HTMLCanvasElement, camera: ArchiveCamera
   const gridX = Math.floor(camera.origin.x / step) * step;
   const gridY = Math.floor(camera.origin.y / step) * step;
   const shading = context.createLinearGradient(0, centerY - unit * 7, 0, height);
-  shading.addColorStop(0, '#8261f208');
-  shading.addColorStop(0.35, '#8261f265');
-  shading.addColorStop(1, '#8261f292');
+  shading.addColorStop(0, farColor);
+  shading.addColorStop(0.35, midColor);
+  shading.addColorStop(1, nearColor);
   context.strokeStyle = shading;
   context.lineWidth = 0.85;
   context.beginPath();

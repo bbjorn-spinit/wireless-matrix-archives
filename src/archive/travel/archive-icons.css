@@ -3,8 +3,8 @@
   inline-size: var(--symbol-width, 2.8rem);
   block-size: var(--symbol-height, 2.8rem);
   border: 0.125rem solid currentColor;
-  background: var(--surface);
-  box-shadow: 0 0 0.65rem #59baff70;
+  background: var(--archive-surface);
+  box-shadow: 0 0 0.65rem color-mix(in srgb, currentColor 44%, transparent);
 }
 
 .graph-symbol--junction { border-radius: 50%; }
@@ -46,7 +46,7 @@
 .graph-symbol--gate::after {
   inset: 46% 0 0;
   border-radius: 0.2rem;
-  background: var(--surface);
+  background: var(--archive-surface);
 }
 
 .graph-symbol--gate.graph-symbol--unlocked::before {
@@ -59,7 +59,7 @@
   --symbol-width: 3.2rem;
   --symbol-height: 3.1rem;
   border-radius: 50% / 25%;
-  background: #14143b;
+  background: color-mix(in srgb, var(--archive-surface), var(--archive-path-start) 13%);
 }
 
 .graph-symbol--datastore::before {
@@ -69,7 +69,7 @@
   block-size: 40%;
   border: 0.125rem solid currentColor;
   border-radius: 50%;
-  background: #262153;
+  background: color-mix(in srgb, var(--archive-surface), var(--archive-path-start) 24%);
 }
 
 .graph-lock {
@@ -79,7 +79,7 @@
   block-size: 0.75rem;
   border: 0.125rem solid currentColor;
   border-radius: 0.125rem;
-  background: var(--surface);
+  background: var(--archive-surface);
 }
 
 .graph-lock::before {
@@ -93,14 +93,14 @@
 }
 
 .graph-current .graph-symbol {
-  color: var(--pink);
-  box-shadow: 0 0 0.9rem #ff6adf95, inset 0 0 0.45rem #ff6adf65;
+  color: var(--archive-current);
+  box-shadow: 0 0 0.9rem color-mix(in srgb, var(--archive-current) 58%, transparent), inset 0 0 0.45rem color-mix(in srgb, var(--archive-current) 40%, transparent);
 }
 
 .graph-destination:not([aria-disabled]):hover .graph-symbol,
 .graph-destination:focus-visible .graph-symbol {
-  color: #c3f6ff;
-  box-shadow: var(--symbol-hover-shadow, 0 0 1rem #6ae4ffbc);
+  color: color-mix(in srgb, var(--archive-path) 40%, white);
+  box-shadow: var(--symbol-hover-shadow, 0 0 1rem color-mix(in srgb, var(--archive-path) 74%, transparent));
 }
 
 .graph-destination[aria-disabled] {
@@ -111,8 +111,8 @@
 .graph-position--distant .graph-pad {
   inline-size: 1.35rem;
   block-size: 0.45rem;
-  border-color: #a68aff96;
-  box-shadow: 0 0 0.55rem #a68aff69;
+  border-color: color-mix(in srgb, var(--archive-distant) 59%, transparent);
+  box-shadow: 0 0 0.55rem color-mix(in srgb, var(--archive-distant) 41%, transparent);
 }
 
 .graph-distant { --marker-drop: 0rem; }
@@ -120,7 +120,7 @@
 .graph-distant .graph-symbol:not(.graph-symbol--portal) {
   inline-size: 1.6rem;
   block-size: 1.6rem;
-  box-shadow: 0 0 0.55rem #a68aff96;
+  box-shadow: 0 0 0.55rem color-mix(in srgb, var(--archive-distant) 59%, transparent);
 }
 
 .graph-icon .graph-symbol--gate {
@@ -138,7 +138,7 @@
   inline-size: max-content;
   max-inline-size: min(15rem, 28cqw);
   padding: 0.04rem 0.14rem;
-  background: var(--surface);
+  background: var(--archive-surface);
   font-size: 0.85rem;
   line-height: 1.35;
   letter-spacing: 0.04em;
@@ -147,17 +147,17 @@
 }
 
 .graph-current .graph-label {
-  color: var(--pink);
+  color: var(--archive-current);
   font-weight: 500;
-  text-shadow: 0 0 0.7rem #ff6adf65;
+  text-shadow: 0 0 0.7rem color-mix(in srgb, var(--archive-current) 40%, transparent);
 }
 
-.graph-destination .graph-label { text-shadow: 0 0 0.65rem #478bff8a; }
+.graph-destination .graph-label { text-shadow: 0 0 0.65rem color-mix(in srgb, var(--archive-path) 54%, transparent); }
 
 .graph-destination[href]:is(:hover, :focus-visible) .graph-label,
 .graph-icon:has(.graph-destination[href]:is(:hover, :focus-visible)) .graph-destination.graph-label-text {
-  color: #c3f6ff;
-  text-shadow: 0 0 0.22rem var(--blue), 0 0 0.65rem var(--blue);
+  color: color-mix(in srgb, var(--archive-path) 40%, white);
+  text-shadow: 0 0 0.22rem var(--archive-path), 0 0 0.65rem var(--archive-path);
 }
 
 .graph-icon-heading { position: absolute; inset: 0; }
@@ -170,7 +170,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--pink);
+  color: var(--archive-current);
   font: inherit;
   cursor: pointer;
 }
@@ -198,17 +198,17 @@
 .graph-label-text {
   padding: 0.04rem 0.14rem;
   border-radius: 0.1rem;
-  background: var(--surface);
+  background: var(--archive-surface);
 }
 
 .graph-enter-action {
   padding: 0.18rem 0.42rem;
   border: 1px solid currentColor;
-  background: var(--surface);
+  background: var(--archive-surface);
   font-size: 0.75rem;
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
 
-.graph-enter:not(:disabled):hover .graph-enter-action { color: #ffe2fa; }
+.graph-enter:not(:disabled):hover .graph-enter-action { color: color-mix(in srgb, var(--archive-current) 20%, white); }
 .graph-decrypt:disabled { cursor: inherit; }

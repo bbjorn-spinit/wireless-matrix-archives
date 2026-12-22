@@ -16,7 +16,7 @@
 
 .archive-page--immersive .dungeon-heading {
   padding: 0.65rem clamp(1rem, 3vw, 2rem);
-  background: #100a22;
+  background: var(--archive-menu);
 }
 
 .archive-page--immersive .dungeon-heading h1 {
@@ -32,10 +32,10 @@
   touch-action: pan-y pinch-zoom;
   user-select: none;
   min-block-size: 0;
-  border-block-start: 1px solid #a68aff40;
+  border-block-start: 1px solid color-mix(in srgb, var(--archive-distant) 25%, transparent);
   background:
-    radial-gradient(ellipse at 50% 42%, #7135ad5c, transparent 46%),
-    linear-gradient(#090616 11%, #160e2c 44%, #0b0719 67%);
+    radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--archive-ambient) 36%, transparent), transparent 46%),
+    linear-gradient(var(--archive-void) 11%, var(--archive-horizon) 44%, var(--archive-floor) 67%);
 }
 
 .archive-graph[data-dragging],
@@ -64,22 +64,22 @@
 .graph-position {
   --icon-size: 3.65rem;
   --pad-height: 0.65rem;
-  --graph-position-color: var(--blue);
+  --graph-position-color: var(--archive-path);
   z-index: calc(2 * var(--icon-layer, 1));
   color: var(--graph-position-color);
 }
 
 .graph-position--current {
-  --graph-position-color: var(--pink);
+  --graph-position-color: var(--archive-current);
 }
-.graph-position--distant { --graph-position-color: var(--purple); }
+.graph-position--distant { --graph-position-color: var(--archive-distant); }
 
 .graph-position--explored {
   opacity: 0.45;
   pointer-events: none;
 }
 
-.graph-position--explored .graph-label { color: var(--muted); }
+.graph-position--explored .graph-label { color: var(--archive-muted); }
 
 .graph-pad {
   position: absolute;
@@ -90,7 +90,7 @@
   scale: var(--icon-scale);
   border: 1px solid currentColor;
   border-radius: 50%;
-  background: color-mix(in srgb, currentColor 14%, var(--surface));
+  background: color-mix(in srgb, currentColor 14%, var(--archive-surface));
   box-shadow: 0 0 0.9rem currentColor;
   pointer-events: none;
 }
@@ -115,15 +115,15 @@
   block-size: 0.125rem;
   transform-origin: left center;
   transform: translateY(-50%) rotate(atan2(var(--dy), var(--dx)));
-  background: linear-gradient(90deg, #737cff, var(--blue));
-  filter: drop-shadow(0 0 0.25rem #5787ff) drop-shadow(0 0 0.65rem #6947ff);
+  background: linear-gradient(90deg, var(--archive-path-start), var(--archive-path));
+  filter: drop-shadow(0 0 0.25rem color-mix(in srgb, var(--archive-path-start) 70%, var(--archive-path))) drop-shadow(0 0 0.65rem color-mix(in srgb, var(--archive-path-start) 72%, var(--archive-ambient)));
   pointer-events: none;
 }
 
 .graph-connection--secondary {
-  background: linear-gradient(90deg, #7784ecaa, #a68aff60);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--archive-path-start) 67%, transparent), color-mix(in srgb, var(--archive-distant) 38%, transparent));
   opacity: 0.72;
-  filter: drop-shadow(0 0 0.3rem #8270ff80);
+  filter: drop-shadow(0 0 0.3rem color-mix(in srgb, var(--archive-path-start) 50%, transparent));
 }
 
 .graph-empty {
@@ -138,8 +138,8 @@
   inset: auto auto 1rem 1rem;
   max-inline-size: calc(100% - 2rem);
   padding: 0.3rem 0.65rem;
-  border: 1px solid var(--blue);
-  background: var(--surface);
-  color: var(--blue);
+  border: 1px solid var(--archive-path);
+  background: var(--archive-surface);
+  color: var(--archive-path);
   pointer-events: none;
 }

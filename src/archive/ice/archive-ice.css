@@ -49,7 +49,7 @@
 .graph-ice--easy .graph-ice-symbol::before {
   clip-path: none;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--surface) 48%, currentColor 50% 69%, transparent 71%);
+  background: radial-gradient(circle, var(--archive-surface) 48%, currentColor 50% 69%, transparent 71%);
 }
 
 .graph-ice--easy .graph-ice-symbol::after {

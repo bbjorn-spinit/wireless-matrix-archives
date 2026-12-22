@@ -4,13 +4,13 @@
   max-block-size: 64svh;
   margin: 0 auto;
   padding: 0;
-  border: 1px solid var(--blue);
-  background: #100b22;
-  color: #e9e9ff;
-  box-shadow: 0 0 2rem #4d94ff55;
+  border: 1px solid var(--archive-path);
+  background: var(--archive-surface);
+  color: var(--archive-text);
+  box-shadow: 0 0 2rem color-mix(in srgb, var(--archive-path) 33%, transparent);
 }
 
-.datastore-window::backdrop { background: #08061285; }
+.datastore-window::backdrop { background: color-mix(in srgb, var(--archive-void) 52%, transparent); }
 
 .datastore-titlebar {
   position: sticky;
@@ -21,9 +21,9 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 0.65rem 0.9rem;
-  border-bottom: 1px solid #6ae4ff61;
-  background: #181332;
-  color: var(--blue);
+  border-bottom: 1px solid color-mix(in srgb, var(--archive-path) 38%, transparent);
+  background: color-mix(in srgb, var(--archive-surface), var(--archive-distant) 13%);
+  color: var(--archive-path);
 }
 
 .datastore-titlebar h2 { font-size: 0.95rem; overflow-wrap: anywhere; }
@@ -32,14 +32,14 @@
   flex: none;
   min-inline-size: 2rem;
   min-block-size: 2rem;
-  border: 1px solid #ff6adf90;
+  border: 1px solid color-mix(in srgb, var(--archive-current) 56%, transparent);
   background: transparent;
-  color: var(--pink);
+  color: var(--archive-current);
   font: inherit;
   cursor: pointer;
 }
 
-.datastore-close:hover { background: #ff6adf22; }
+.datastore-close:hover { background: color-mix(in srgb, var(--archive-current) 13%, transparent); }
 
 .icon-decrypt,
 .gate-lock-confirmation {
@@ -61,9 +61,9 @@
 .decrypt-password-row button,
 .gate-lock-confirmation input,
 .gate-lock-actions button {
-  border: 1px solid var(--blue);
+  border: 1px solid var(--archive-path);
   padding: 0.5rem 0.65rem;
-  background: var(--surface);
+  background: var(--archive-surface);
   color: inherit;
   font: inherit;
 }
@@ -77,12 +77,12 @@
 
 .decrypt-password-row button,
 .gate-lock-actions button {
-  color: var(--blue);
+  color: var(--archive-path);
   cursor: pointer;
 }
 
 .gate-lock-actions button[value="lock"] {
-  color: var(--pink);
+  color: var(--archive-current);
   border-color: currentColor;
 }
 
@@ -109,7 +109,7 @@
 
 .icon-information h3,
 .icon-information h4 {
-  color: var(--blue);
+  color: var(--archive-path);
   line-height: 1.35;
 }
 
@@ -119,11 +119,11 @@
 
 .icon-information blockquote {
   padding-inline-start: 0.75em;
-  border-inline-start: 0.125rem solid var(--purple);
-  color: var(--muted);
+  border-inline-start: 0.125rem solid var(--archive-distant);
+  color: var(--archive-muted);
 }
 
-.icon-information a { color: var(--blue); }
+.icon-information a { color: var(--archive-path); }
 .icon-information img {
   display: block;
   max-inline-size: 100%;
@@ -132,7 +132,7 @@
 
 .icon-information figcaption {
   margin-block-start: 0.4em;
-  color: var(--muted);
+  color: var(--archive-muted);
   font-size: 0.875em;
 }
 

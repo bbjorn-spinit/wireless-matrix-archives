@@ -1,4 +1,4 @@
-.archive-exit { background: #07050d; }
+.archive-exit { background: var(--archive-void); }
 
 .archive-exit[open] { animation: archive-exit-cover 260ms ease-out both; }
 .archive-exit[open] button { animation: archive-exit-cover 160ms 4380ms reverse both; }
@@ -16,19 +16,19 @@
   gap: 0.65rem;
   padding-inline: max(1.5rem, calc((100% - 38rem) / 2));
   background:
-    repeating-linear-gradient(0deg, #ff6adf13 0 1px, transparent 1px 4px),
-    radial-gradient(ellipse at center, #261341, #090616 79%);
-  text-shadow: 0 0 0.8rem #ff6adf66;
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--archive-current) 7%, transparent) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at center, color-mix(in srgb, var(--archive-void), var(--archive-ambient) 26%), #090616 79%);
+  text-shadow: 0 0 0.8rem color-mix(in srgb, var(--archive-current) 40%, transparent);
   animation: archive-exit-cover 140ms 4540ms reverse both;
 }
 
-.archive-exit-screen p { color: var(--pink); }
+.archive-exit-screen p { color: var(--archive-current); }
 .archive-exit-diagnostic { animation: archive-boot-line 100ms var(--exit-line-delay) both; }
 .archive-exit-diagnostic:nth-child(2) { --exit-line-delay: 320ms; }
 .archive-exit-diagnostic:nth-child(3) { --exit-line-delay: 660ms; }
 .archive-exit-diagnostic:nth-child(4) { --exit-line-delay: 1000ms; }
-.archive-exit-screen [data-exit-result], .archive-exit-countdown span { color: var(--blue); }
-.archive-exit-screen .archive-exit-command { color: var(--purple); }
+.archive-exit-screen [data-exit-result], .archive-exit-countdown span { color: var(--archive-path); }
+.archive-exit-screen .archive-exit-command { color: var(--archive-distant); }
 
 .archive-exit-countdown {
   display: grid;

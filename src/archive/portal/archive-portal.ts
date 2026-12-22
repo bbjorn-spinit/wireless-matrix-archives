@@ -12,8 +12,8 @@ const defaultParticleRise = 62;
 export const portalArtwork = `<svg class="graph-portal-art" viewBox="0 0 ${spriteWidth} ${spriteHeight}" aria-hidden="true" focusable="false">
   <defs>
     <radialGradient class="graph-portal-depth" r="62%">
-      <stop offset="0" stop-color="#020106"/>
-      <stop offset="0.62" stop-color="#0e0820"/>
+      <stop offset="0" style="stop-color: color-mix(in srgb, var(--archive-void) 28%, black)"/>
+      <stop offset="0.62" style="stop-color: var(--archive-surface)"/>
       <stop offset="1" stop-color="currentColor" stop-opacity="0.18"/>
     </radialGradient>
     <linearGradient class="graph-portal-light" x1="0%" y1="0%" x2="0%" y2="100%">

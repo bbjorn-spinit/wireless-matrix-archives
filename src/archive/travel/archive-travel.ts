@@ -13,6 +13,7 @@ import {
   type ArchiveCamera,
   type GraphPoint,
 } from '../archive-camera.ts';
+import { applyArchiveTheme } from '../archive-theme.ts';
 import { createJumpRenderer, playArchiveEntry } from '../entry/archive-entry.ts';
 import { playArchiveExit } from '../exit/archive-exit.ts';
 import { portalArtwork, portalThroatFraction, watchArchivePortals } from '../portal/archive-portal.ts';
@@ -501,10 +502,16 @@ async function descendPortal(button: HTMLButtonElement) {
     archiveRun = nextRun;
     const revealLayer = motion.signal.aborted ? null : jumpLayer;
     if (revealLayer) {
+      // Keep the jump in the departing archive's colors through the fade.
+      const sourcePalette = getComputedStyle(revealLayer);
+      for (const token of ['--archive-jump-core', '--archive-horizon', '--archive-void', '--archive-jump-glow', '--archive-jump-halo']) {
+        revealLayer.style.setProperty(token, sourcePalette.getPropertyValue(token));
+      }
       revealLayer.classList.add('graph-portal-jump--arrival');
       next.graph.append(revealLayer);
       if (skip) next.graph.append(skip);
     }
+    applyArchiveTheme(next.themeRoot);
     page.replaceWith(next.page);
     document.title = next.title;
     const startingId = initializeArchive(next.graph);
@@ -968,7 +975,7 @@ async function loadArchivePage(url: string, options: RequestInit) {
   const page = result.querySelector<HTMLElement>('main.archive-page');
   const graph = page?.querySelector<HTMLElement>(graphSelector);
   if (!page || !graph) throw new Error('Archive graph unavailable');
-  return { page, graph, title: result.title, url: response.url };
+  return { page, graph, themeRoot: result.documentElement, title: result.title, url: response.url };
 }
 
 async function travel(url: string, mode: 'push' | 'pop', target?: HTMLElement) {
@@ -1008,7 +1015,7 @@ async function travel(url: string, mode: 'push' | 'pop', target?: HTMLElement) {
     const normalized = Math.atan2(Math.sin(heading), Math.cos(heading));
     const headers = new Headers({ 'X-Archive-Travel': '1', 'X-Archive-Heading': String(normalized) });
     if (typeof approach === 'string') headers.set('X-Archive-Approach', approach);
-    const { page: nextPage, graph: nextGraph, title } = await loadArchivePage(destinationUrl.href, {
+    const { page: nextPage, graph: nextGraph, themeRoot, title } = await loadArchivePage(destinationUrl.href, {
       signal: controller.signal,
       headers,
     });
@@ -1042,6 +1049,7 @@ async function travel(url: string, mode: 'push' | 'pop', target?: HTMLElement) {
     if (arrival) commitIceTurn(nextIce, arrival);
     if (unlockedIcons.size || gateDepartureId) updateIconAccess(nextPage);
     const eyeColors = animateTravel ? readWatchEyeColors(graph) : undefined;
+    applyArchiveTheme(themeRoot);
     page.replaceWith(nextPage);
     observeGraph(nextGraph, eyeColors);
     document.title = title;

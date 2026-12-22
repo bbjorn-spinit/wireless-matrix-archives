@@ -15,10 +15,10 @@
   grid-template-columns: 1fr auto;
   align-items: center;
   gap: 0.35rem 0.5rem;
-  color: var(--blue);
+  color: var(--archive-path);
 }
 
-.ice-integrity[data-integrity="ice"] { color: var(--pink); }
+.ice-integrity[data-integrity="ice"] { color: var(--archive-current); }
 
 .ice-integrity meter {
   appearance: none;
@@ -26,7 +26,7 @@
   inline-size: 100%;
   block-size: 0.5rem;
   border: 1px solid currentColor;
-  background: var(--surface);
+  background: var(--archive-surface);
   color: inherit;
 }
 
@@ -34,7 +34,7 @@
   block-size: 100%;
   border: 0;
   border-radius: 0;
-  background: var(--surface);
+  background: var(--archive-surface);
 }
 
 .ice-integrity meter::-webkit-meter-optimum-value { background: currentColor; }
@@ -52,16 +52,16 @@
 .ice-combat button {
   min-block-size: 2.75rem;
   padding: 0.5rem 0.8rem;
-  border: 1px solid var(--blue);
-  background: var(--surface);
-  color: var(--blue);
+  border: 1px solid var(--archive-path);
+  background: var(--archive-surface);
+  color: var(--archive-path);
   font: inherit;
   cursor: pointer;
 }
 
-.ice-combat button:hover { background: #181332; }
+.ice-combat button:hover { background: color-mix(in srgb, var(--archive-surface), var(--archive-distant) 13%); }
 
 .ice-combat .ice-combat-finish {
-  border-color: var(--pink);
-  color: var(--pink);
+  border-color: var(--archive-current);
+  color: var(--archive-current);
 }

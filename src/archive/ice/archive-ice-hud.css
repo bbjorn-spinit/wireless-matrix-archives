@@ -17,7 +17,7 @@
   > .archive-graph::after { opacity: 1; }
 
   > .dungeon-heading {
-    background-color: color-mix(in srgb, #100a22, var(--ice-alert) 14%);
+    background-color: color-mix(in srgb, var(--archive-menu), var(--ice-alert) 14%);
     box-shadow: inset 0 -1px color-mix(in srgb, var(--ice-alert) 40%, transparent);
   }
 }
@@ -40,9 +40,9 @@
   inset: 1rem 1rem auto auto;
   inline-size: max-content;
   max-inline-size: min(28rem, calc(50% - 7rem));
-  border: 1px solid var(--purple);
-  background: var(--surface);
-  color: var(--purple);
+  border: 1px solid var(--archive-distant);
+  background: var(--archive-surface);
+  color: var(--archive-distant);
   font-size: 0.85rem;
 }
 
@@ -55,7 +55,7 @@
 
 .graph-ice-readouts > p {
   padding: 0.4rem 0.65rem;
-  border-block-end: 1px solid #a68aff40;
+  border-block-end: 1px solid color-mix(in srgb, var(--archive-distant) 25%, transparent);
   font-weight: 700;
 }
 
@@ -77,17 +77,17 @@
   padding: 0.35rem 0.65rem;
 }
 
-.graph-ice-tallies li + li { border-block-start: 1px solid #a68aff40; }
+.graph-ice-tallies li + li { border-block-start: 1px solid color-mix(in srgb, var(--archive-distant) 25%, transparent); }
 .graph-ice-tallies li > :first-child { overflow-wrap: anywhere; }
 .graph-ice-tallies li > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .graph-ice-tallies [data-ice-status="pursuing"] { color: #ff8eac; }
-.graph-ice-tallies [data-ice-status="contained"] { color: var(--muted); }
+.graph-ice-tallies [data-ice-status="contained"] { color: var(--archive-muted); }
 
 .graph-ice-status:not(:empty) {
   padding: 0.45rem 0.8rem;
-  border: 1px solid var(--purple);
-  background: var(--surface);
-  color: var(--purple);
+  border: 1px solid var(--archive-distant);
+  background: var(--archive-surface);
+  color: var(--archive-distant);
   font-size: 0.9rem;
   font-weight: 700;
   letter-spacing: 0.1em;

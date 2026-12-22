@@ -14,21 +14,21 @@
   inline-size: 100%;
   block-size: 100%;
   overflow: visible;
-  fill: var(--surface);
+  fill: var(--archive-surface);
   stroke: currentColor;
   stroke-width: 1.8;
   stroke-linejoin: round;
 }
 
 .graph-connection--surveyed {
-  background: var(--purple);
+  background: var(--archive-distant);
   opacity: 0.28;
   filter: none;
 }
 
 .archive-graph[data-survey-open] {
   touch-action: none;
-  background: radial-gradient(ellipse at center, #221541, #0b0719 80%);
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--archive-floor), var(--archive-ambient) 28%), var(--archive-floor) 80%);
 }
 
 [data-survey-open] :is(.graph-position, .graph-connection):not([data-survey-visible]),
@@ -46,9 +46,9 @@
 [data-survey-open] .graph-position--explored { opacity: 1; }
 [data-survey-open] .graph-label { color: inherit; }
 
-[data-survey-open] [data-survey-visible="revealed"] { color: var(--purple); }
-[data-survey-open] [data-survey-visible="visited"] { color: var(--blue); }
-[data-survey-open] [data-survey-visible="current"] { color: var(--pink); }
+[data-survey-open] [data-survey-visible="revealed"] { color: var(--archive-distant); }
+[data-survey-open] [data-survey-visible="visited"] { color: var(--archive-path); }
+[data-survey-open] [data-survey-visible="current"] { color: var(--archive-current); }
 [data-survey-open] .graph-position[data-survey-locked] { color: var(--ice-alert); }
 .graph-connection--blocked,
 [data-survey-open] .graph-connection[data-survey-locked] {
@@ -65,8 +65,8 @@
   width: fit-content;
   max-width: calc(100% - 1.5rem);
   margin-inline: auto;
-  border: 1px solid var(--purple);
-  background: var(--surface);
+  border: 1px solid var(--archive-distant);
+  background: var(--archive-surface);
 }
 
 .survey-map-tools {
@@ -83,13 +83,13 @@
 .survey-map-tools button {
   padding: 0.15rem 0.45rem;
   border: 1px solid currentColor;
-  background: var(--surface);
-  color: var(--blue);
+  background: var(--archive-surface);
+  color: var(--archive-path);
   font: inherit;
   cursor: pointer;
 }
 
-.survey-map-tools button:is(:hover, :focus-visible) { color: var(--pink); }
+.survey-map-tools button:is(:hover, :focus-visible) { color: var(--archive-current); }
 
 .survey-icon-status {
   position: absolute;
@@ -99,8 +99,8 @@
   gap: 0.45rem;
   padding: 0.25rem 0.35rem;
   border-radius: 0.15rem;
-  background: var(--surface);
-  color: var(--blue);
+  background: var(--archive-surface);
+  color: var(--archive-path);
 }
 
 .survey-watch-eye {
@@ -129,15 +129,15 @@
   max-block-size: min(50dvh, 20rem);
   overflow: auto;
   padding: 0.75rem;
-  border: 1px solid var(--purple);
-  background: var(--surface);
-  color: var(--blue);
+  border: 1px solid var(--archive-distant);
+  background: var(--archive-surface);
+  color: var(--archive-path);
   font-size: 0.8rem;
 }
 
 .survey-legend h3 {
   margin: 0 0 0.4rem;
-  color: var(--muted);
+  color: var(--archive-muted);
   font-size: inherit;
 }
 
@@ -193,6 +193,6 @@
   gap: 0.4rem 0.75rem;
 }
 
-.survey-key-current { color: var(--pink); }
-.survey-key-revealed { color: var(--purple); }
+.survey-key-current { color: var(--archive-current); }
+.survey-key-revealed { color: var(--archive-distant); }
 .survey-key-locked { color: var(--ice-alert); }

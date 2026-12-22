@@ -31,7 +31,7 @@
   border: 0.12rem solid var(--watch-eye-color);
   border-radius: 65% 0;
   rotate: 45deg;
-  background: var(--surface);
+  background: var(--archive-surface);
 }
 
 [data-ice-watched][data-ice-watch-alert] .graph-label {

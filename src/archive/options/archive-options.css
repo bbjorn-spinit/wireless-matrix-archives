@@ -4,7 +4,7 @@
   padding: 0.3rem 0.45rem;
   border: 0;
   background: transparent;
-  color: var(--blue);
+  color: var(--archive-path);
   font: inherit;
   cursor: pointer;
 }
@@ -31,8 +31,8 @@
 .archive-options-trigger:is(:hover, :focus-visible),
 :is(.archive-options, .archive-jack-out-confirmation) button:is(:hover, :focus-visible),
 .archive-disconnect:is(:hover, :focus-visible) {
-  color: var(--pink);
-  background: var(--surface);
+  color: var(--archive-current);
+  background: var(--archive-surface);
 }
 
 .archive-options,
@@ -40,8 +40,8 @@
   inline-size: min(28rem, calc(100% - 2rem));
   max-block-size: calc(100dvh - 2rem);
   padding: 1.25rem;
-  border: 1px solid var(--purple);
-  background: var(--surface);
+  border: 1px solid var(--archive-distant);
+  background: var(--archive-surface);
   color: inherit;
   font: inherit;
   line-height: 1.6;
@@ -51,7 +51,7 @@
 
 :is(.archive-options, .archive-jack-out-confirmation) h2 {
   margin-block-end: 0.85rem;
-  color: var(--blue);
+  color: var(--archive-path);
   font-size: 1em;
   text-transform: uppercase;
 }
@@ -69,7 +69,7 @@
 
 .archive-options legend {
   margin-block-end: 0.25rem;
-  color: var(--purple);
+  color: var(--archive-distant);
 }
 
 .archive-options label {
@@ -78,9 +78,9 @@
   cursor: pointer;
 }
 
-.archive-options input { accent-color: var(--blue); }
+.archive-options input { accent-color: var(--archive-path); }
 
 .archive-options small {
   margin-inline-start: 0.5em;
-  color: var(--muted);
+  color: var(--archive-muted);
 }
